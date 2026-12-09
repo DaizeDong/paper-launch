@@ -148,7 +148,7 @@ def post_hf(page, copy, ctx):
 def post_juejin(page, copy, ctx):
     page.goto("https://juejin.cn/editor/drafts/new")
     wait(6)
-    names = [f["name"] for f in ctx["spec"].get("figures", []) if "{{fig:" + f["name"] + "}}" in copy["body"]]
+    names = [f["name"] for f in ctx["spec"].get("figures", []) if "[[fig:" + f["name"] + "]]" in copy["body"]]
     urls = {}
     if names:
         with page.expect_file_chooser() as fc:
@@ -162,7 +162,7 @@ def post_juejin(page, copy, ctx):
                 break
         if len(urls) < len(names):
             raise AdapterError("image upload did not finish")
-    body = re.sub(r"\{\{fig:([\w-]+)\}\}", lambda m: f"![{m.group(1)}]({urls.get(m.group(1), '')})", copy["body"])
+    body = re.sub(r"\[\[fig:([\w-]+)\]\]", lambda m: f"![{m.group(1)}]({urls.get(m.group(1), '')})", copy["body"])
     page.evaluate("(m) => document.querySelector('.CodeMirror').CodeMirror.setValue(m)", body)
     page.locator("input.title-input, input[placeholder*='标题']").first.fill(copy["title"])
     wait(3)
@@ -200,7 +200,7 @@ def post_zhihu(page, copy, ctx):
     """Formulas survive only a Markdown import, and the importer needs hosted images: a docx import
     of the figures uploads them first, then the editor is cleared and the Markdown is imported."""
     work = Path(ctx["work"])
-    names = [f["name"] for f in ctx["spec"].get("figures", []) if "{{fig:" + f["name"] + "}}" in copy["body"]]
+    names = [f["name"] for f in ctx["spec"].get("figures", []) if "[[fig:" + f["name"] + "]]" in copy["body"]]
     page.goto("https://zhuanlan.zhihu.com/write")
     wait(6)
     urls = {}
@@ -220,7 +220,7 @@ def post_zhihu(page, copy, ctx):
         page.keyboard.press("Control+A")
         page.keyboard.press("Delete")
         wait(1)
-    body = re.sub(r"\{\{fig:([\w-]+)\}\}", lambda m: f"![]({urls.get(m.group(1), '')})", copy["body"])
+    body = re.sub(r"\[\[fig:([\w-]+)\]\]", lambda m: f"![]({urls.get(m.group(1), '')})", copy["body"])
     md = work / "zhihu_article.md"
     md.write_text(body, encoding="utf-8", newline="\n")
     _zhihu_import(page, md)

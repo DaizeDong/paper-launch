@@ -32,7 +32,7 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `title`, `paper` | Paper title and the path of its Markdown source |
 | `links` | `paper` (page URL), `pdf`, `code`, `model`, `data`; `paper` and `code` must appear in every main post |
 | `authors`, `summary`, `date` | Disclosure line, one-sentence summary, launch date |
-| `figures`, `hero_figure` | `[{"name", "png"}]`; copy refers to them as `{{fig:<name>}}` |
+| `figures`, `hero_figure` | `[{"name", "png"}]`; copy refers to them as `[[fig:<name>]]` |
 | `news_text`, `site_post`, `site_publication` | Optional site items: home news line, a ready post file, a publications entry (`file`, `entry`) |
 | `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
 

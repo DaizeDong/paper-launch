@@ -133,7 +133,7 @@ def review_page(work, spec, copy, banner_paths):
                 parts.append(block(key, ", ".join(map(str, val))))
             else:
                 parts.append(block(key, str(val)))
-        used = sorted({n for n in figs if "{{fig:" + n + "}}" in json.dumps(c["copy"], ensure_ascii=False)} |
+        used = sorted({n for n in figs if "[[fig:" + n + "]]" in json.dumps(c["copy"], ensure_ascii=False)} |
                       set(c["copy"].get("images", []) if isinstance(c["copy"].get("images"), list) else []))
         imgs = "".join(f'<figure><img src="{Path(figs[n]).as_uri()}"><figcaption>{esc(n)}</figcaption></figure>' for n in used if n in figs and figs[n])
         flags = "".join(f"<li>{esc(p)}</li>" for p in c["problems"] + c["notes"])

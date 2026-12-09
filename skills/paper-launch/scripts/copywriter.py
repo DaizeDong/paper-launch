@@ -29,11 +29,11 @@ RULES = {
                  "then each link on its own line, then the coauthors and affiliations. No hashtags, no emoji. "
                  'Return {"text": "..."}.'),
     "zhihu": ("知乎专栏文章，中文。先用两三句话直接回答标题里的问题，再按论文结构讲方法、实验和结论，数字和公式（$...$、$$...$$）"
-              "与论文完全一致。在合适位置单独一行放图片占位符 {{fig:<图名>}}，图名只能用给定列表里的。"
+              "与论文完全一致。在合适位置单独一行放图片占位符 [[fig:<图名>]]，图名只能用给定列表里的。"
               "文末单独几行放论文、代码等链接。"
               '返回 {"title": "...", "body": "..."}。'),
     "juejin": ("掘金技术文章，中文。开头一段引用块列出首发地址、PDF、代码、预测器和数据链接以及作者，然后按问题、方法、实验、结论展开，"
-               "数字和公式与论文一致；在合适位置单独一行放 {{fig:<图名>}}。另给 100 字以内的摘要和 3 个标签。"
+               "数字和公式与论文一致；在合适位置单独一行放 [[fig:<图名>]]。另给 100 字以内的摘要和 3 个标签。"
                '返回 {"title": "...", "summary": "...", "tags": ["..."], "body": "..."}。'),
     "hf": ("A Hugging Face Post in English, under 1,800 characters: the question, the method in two sentences, "
            "3 to 4 findings as dash bullets with numbers, then the links each on its own line. "
@@ -50,7 +50,7 @@ DEAI_EN = ("You are the author, editing your own announcement so it reads as wri
            "and each line break around URLs as given. Output only the rewritten text.")
 DEAI_ZH = ("你是论文作者，在改自己写的介绍稿，让它读起来像研究者本人写的中文。去掉旁白和预告句、「不是X而是Y」一类对比框架、"
            "冒号引出的解释、总结式和拔高式收尾、翻译腔；句子长短自然交错，同一对象用同一说法。"
-           "绝对不能改动、增删任何数字、模型名、术语、公式（$...$ 内容逐字保留）、链接和以 {{fig: 开头的占位行。"
+           "绝对不能改动、增删任何数字、模型名、术语、公式（$...$ 内容逐字保留）、链接和以 [[fig: 开头的占位行。"
            "只输出改好的全文。")
 
 URL = re.compile(r"https?://[^\s)>\]}\"']+")
@@ -138,7 +138,7 @@ def fidelity(before, after, paper_text):
         problems.append("dropped links: " + ", ".join(lost[:4]))
     if sorted(MATH.findall(before)) != sorted(MATH.findall(after)):
         problems.append("formulas changed")
-    if before.count("{{fig:") != after.count("{{fig:"):
+    if before.count("[[fig:") != after.count("[[fig:"):
         problems.append("figure placeholders changed")
     return problems
 

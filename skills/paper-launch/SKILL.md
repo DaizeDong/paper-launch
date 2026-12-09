@@ -66,7 +66,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 - **Juejin:** images go through the editor's upload button; publishing needs a bound phone number.
 - **GitHub README:** one short shape (header with badges and authors, Introduction with four
   bullets, News, Installation, Quickstart, optional Trained Predictors and Measure a New Model,
-  Citation, License, at most one table); detail tables go to `docs/REPRODUCE.md`.
+  Citation, License, at most one table); detail tables go to a reproduction guide in the code repository's docs folder.
 - **Hugging Face:** Articles need a paid plan; the adapter writes a Post.
 - **Xiaohongshu:** no adapter; the review page holds the copy and images to post by hand.
 

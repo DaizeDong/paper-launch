@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.1] - 2026-12-09
+
+- X: every selector is scoped to the compose dialog (the Home composer behind it reuses the same ids), a reply image attaches to its own post, and a missing dialog stops with "not logged in".
+- Reddit: a missing submit form stops with "not logged in" instead of a timeout logged as unclear.
+- Hacker News: the username comes from the logged-in session, the story is matched by its URL, and a duplicate or rejected submission stops before the first comment; comment selectors are scoped to the comment form.
+- Hugging Face: stops on the post quota banner or a disabled Post button, checks the 2,000-character limit, waits for the image upload, and waits for the real post URL.
+- Juejin: tags come from Juejin's catalog (unknown copy tags fall back to LLM, 人工智能, 深度学习), an unmatched search is cleared without dropping a picked tag, and a disabled publish button stops the run. The copywriter asks for catalog tags.
+- Zhihu: the editor is cleared through a DOM range and proven free of text and images, a second import opens the menu reliably, every figure must have a zhimg URL, the Markdown import is polled instead of a fixed wait, and the publish button is matched exactly.
+- LinkedIn: only visible buttons in the open composer count, a disabled button stops the run, and the post counts only once the composer has closed.
+- Zhihu and Juejin blog posts drop `blog.md`'s leading H1, and without `zh_question` use the platform copy's own title after the prefix.
+- Config schema stays at version 2; only the `/zh_blog/title_prefix` description changed, no migration needed.
+
 ## [0.2.0] - 2026-12-09
 
 - `zh-blog`: translates the English blog in parallel chunks with a configurable glossary, checks every chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a short Chinese blog, and checks that no number is new. Zhihu and Juejin post the result under `/zh_blog/title_prefix` plus the question title.

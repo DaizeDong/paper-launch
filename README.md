@@ -10,7 +10,7 @@ Launch a research paper on every platform from one reviewed page.
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v0.1.0](https://img.shields.io/badge/Version-v0.1.0-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 <!-- /generated:badges -->
 
 ## What It Is
@@ -26,8 +26,9 @@ python $S approve my-paper          # after reading the review page
 python $S post    my-paper --dry-run
 python $S post    my-paper          # posts once per platform through your logged-in Chrome
 python $S site    my-paper --apply  # home news item, post, publications entry, push
-python $S github  my-paper --apply  # repository About, topics, links block, CITATION.cff, llms.txt, release
+python $S github  my-paper --apply  # repository About, topics, short README, CITATION.cff, llms.txt, release
 python $S geo     my-paper          # Scholar tags, IndexNow, Search Console
+python $S zh-blog my-paper          # Chinese blog for Zhihu and Juejin: translate, check, condense
 ```
 
 Each launch is a `launch.json` in the private companion ([DATA.md](DATA.md)); its fields and the

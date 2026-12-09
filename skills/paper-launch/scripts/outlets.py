@@ -1,8 +1,10 @@
 """The author's own outlets: the personal site and the paper's GitHub repository.
 
 Every function returns a list of actions as text. With apply=False nothing is written; with
-apply=True the files are edited, committed and pushed. Hand-written parts of a README are never
-touched: the links block lives between markers, and the answer-first summary and FAQ are drafts.
+apply=True the files are edited, committed and pushed. The README follows one short shape (header
+with badges and authors, Introduction, News, Installation, Quickstart, optional Trained Predictors
+and Measure a New Model, Citation, License); detail tables go to docs/REPRODUCE.md. An existing
+README is only checked against that shape unless launch.json asks for the generated one.
 """
 import datetime
 import json
@@ -11,7 +13,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-MARK_A, MARK_B = "<!-- paper-launch:links -->", "<!-- /paper-launch:links -->"
 
 
 def run(cmd, cwd=None, check=True):
@@ -87,15 +88,80 @@ def site_step(site, spec, launch, apply):
 
 
 # ---------------- GitHub repository ----------------
+SECTIONS = ["Introduction", "News", "Installation", "Quickstart", "Citation", "License"]
+MAX_LINES = 130
+
+
+def badge(label, message, color, url, logo=None):
+    q = lambda s: s.replace("-", "--").replace("_", "__").replace(" ", "%20")
+    extra = f"&logo={logo}&logoColor=white" if logo else ""
+    return f"[![{label}](https://img.shields.io/badge/{q(label)}-{q(message)}-{color}?style=for-the-badge{extra})]({url})"
+
+
 def links_block(spec):
+    """The centered badge lines of the README header."""
     L = spec["links"]
     rows = []
+    if L.get("paper"):
+        rows.append(badge("Paper", "Blog", "0d6b5d", L["paper"], "readthedocs"))
+    if L.get("pdf"):
+        rows.append(badge("Paper", "PDF", "b31b1b", L["pdf"], "adobeacrobatreader"))
     if spec.get("arxiv_id"):
-        rows.append(f"[![arXiv](https://img.shields.io/badge/arXiv-{spec['arxiv_id']}-b31b1b.svg)](https://arxiv.org/abs/{spec['arxiv_id']})")
-    for key, label, color in (("paper", "Blog", "0a7bbb"), ("pdf", "PDF", "555555"), ("model", "HF-Model", "ffbf00"), ("data", "HF-Dataset", "ffbf00")):
+        rows.append(badge("arXiv", spec["arxiv_id"], "b31b1b", f"https://arxiv.org/abs/{spec['arxiv_id']}", "arxiv"))
+    else:
+        rows.append("<!-- ARXIV: add link and badge when the ID is announced -->")
+    for key, label in (("model", "🤗 Model"), ("data", "🤗 Dataset")):
         if L.get(key):
-            rows.append(f"[![{label}](https://img.shields.io/badge/{label}-link-{color}.svg)]({L[key]})")
-    return MARK_A + "\n" + " ".join(rows) + "\n" + MARK_B
+            rows.append(badge(label, L[key].rstrip("/").rsplit("/", 1)[-1], "yellow", L[key]))
+    return "\n".join(rows)
+
+
+def readme(spec):
+    """A short README in the accepted shape; detail tables belong in docs/REPRODUCE.md, never here."""
+    r = spec["readme"]
+    authors = ", ".join(f'<b><a href="{a["url"]}">{a["name"]}</a></b>' if a.get("url") else f"<b>{a['name']}</b>" for a in r["authors"])
+    aff = " &nbsp;•&nbsp; ".join(r.get("affiliations", []))
+    out = ['<div align="center">', "", f"# {spec['title']}", "", links_block(spec), "", authors, "<br>", f"<i>{aff}</i>", "", "</div>", ""]
+    if r.get("teaser"):
+        out += ['<p align="center">', f'  <img src="{r["teaser"]["src"]}" width="800" alt="{r["teaser"]["alt"]}">', "</p>", ""]
+    out += ["## Introduction", "", r["intro"], ""] + [f"- {b}" for b in r.get("bullets", [])] + [""]
+    out += ["## News", ""] + [f"- **{n['date']}** {n['text']}" for n in r.get("news", [])] + [""]
+    out += ["## Installation", "", "```bash", r["install"].strip(), "```", ""]
+    q = r["quickstart"]
+    out += ["## Quickstart", "", q["lead"], "", "```bash", q["code"].strip(), "```", ""]
+    if q.get("pointer"):
+        out += [q["pointer"], ""]
+    for key, title in (("predictors", "Trained Predictors"), ("measure", "Measure a New Model")):
+        sec = r.get(key)
+        if not sec:
+            continue
+        out += [f"## {title}", ""]
+        if sec.get("lead"):
+            out += [sec["lead"], ""]
+        if sec.get("table"):
+            out += [sec["table"].strip(), ""]
+        if sec.get("code"):
+            out += ["```" + sec.get("lang", "bash"), sec["code"].strip(), "```", ""]
+        if sec.get("note"):
+            out += [sec["note"], ""]
+    out += ["## Citation", "", "```bibtex", r["bibtex"].strip(), "```", "", "## License", "", r["license"], ""]
+    return "\n".join(out)
+
+
+def readme_shape(text):
+    """Problems of an existing README against the accepted shape."""
+    heads = [l[3:].strip() for l in text.splitlines() if l.startswith("## ")]
+    problems = [f"missing section: {s}" for s in SECTIONS if s not in heads]
+    order = [h for h in heads if h in SECTIONS]
+    if order != [s for s in SECTIONS if s in order]:
+        problems.append("sections out of order: " + ", ".join(order))
+    n = len(text.splitlines())
+    if n > MAX_LINES:
+        problems.append(f"{n} lines; move detail tables to docs/REPRODUCE.md")
+    tables = sum(1 for l in text.splitlines() if re.match(r"^\|\s*:?-{3}", l))
+    if tables > 1:
+        problems.append(f"{tables} tables; keep at most the predictors table")
+    return problems
 
 
 def citation_cff(spec):
@@ -133,18 +199,21 @@ def github_step(gh, spec, work, apply):
     clone = Path(gh["clone_path"]).expanduser() if gh.get("clone_path") else None
     touched = []
     if clone and (clone / ".git").exists():
-        readme = clone / "README.md"
-        text = readme.read_text(encoding="utf-8") if readme.exists() else ""
-        block = links_block(spec)
-        if MARK_A in text:
-            new = re.sub(re.escape(MARK_A) + r".*?" + re.escape(MARK_B), lambda m: block, text, flags=re.S)
-            acts.append("readme: refresh links block" if new != text else "readme: links block current")
-            if apply and new != text:
-                readme.write_text(new, encoding="utf-8", newline="\n")
-                touched.append("README.md")
+        rd = clone / "README.md"
+        current = rd.read_text(encoding="utf-8") if rd.exists() else ""
+        shape = readme_shape(current) if current else ["no README"]
+        acts += ["readme: " + p for p in shape] or ["readme: matches the accepted shape"]
+        if spec.get("readme"):
+            gen = readme(spec)
+            (Path(work) / "README.generated.md").write_text(gen, encoding="utf-8", newline="\n")
+            acts.append(f"readme: generated {len(gen.splitlines())} lines in work/README.generated.md")
+            if spec["readme"].get("write") and gen != current:
+                acts.append("readme: replace README.md with the generated one")
+                if apply:
+                    rd.write_text(gen, encoding="utf-8", newline="\n")
+                    touched.append("README.md")
         else:
-            acts.append(f"readme: no {MARK_A} marker; add it where the badges belong (block in work/readme_links.md)")
-        (Path(work) / "readme_links.md").write_text(block + "\n", encoding="utf-8", newline="\n")
+            acts.append("readme: add launch.json readme to generate the README")
         for name, body in (("CITATION.cff", citation_cff(spec) if spec.get("citation") else None), ("llms.txt", llms_txt(spec) if spec.get("summary") else None)):
             if body is None:
                 continue

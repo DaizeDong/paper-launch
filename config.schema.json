@@ -13,7 +13,7 @@
     }
   },
   "x-config": {
-    "schema_version": 1,
+    "schema_version": 2,
     "skill": "paper-launch",
     "discovery": {
       "env": "PAPER_LAUNCH_CONFIG",
@@ -300,6 +300,57 @@
                 ]
               ],
               "description": "Repository topics to add; they are search keywords on GitHub."
+            }
+          }
+        },
+        "zh_blog": {
+          "type": "object",
+          "additionalProperties": false,
+          "x-optional": true,
+          "description": "Chinese blog built from the English blog for Zhihu and Juejin.",
+          "properties": {
+            "glossary": {
+              "type": "object",
+              "x-scope": "per-user",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "default": {},
+              "examples": [
+                {
+                  "ceiling": "上限",
+                  "fork": "分叉"
+                }
+              ],
+              "description": "Fixed English-to-Chinese term pairs the translation must use."
+            },
+            "title_prefix": {
+              "type": "string",
+              "x-scope": "per-user",
+              "default": "【研究分享】",
+              "description": "Prefix of the Chinese title, followed by the paper's question title."
+            },
+            "chunk_chars": {
+              "type": "integer",
+              "x-scope": "shared",
+              "minimum": 2000,
+              "default": 9000,
+              "description": "Largest chunk sent for translation; chunks split at level-2 headings."
+            },
+            "condense_ratio": {
+              "type": "number",
+              "x-scope": "shared",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.4,
+              "description": "Target length of the condensed blog relative to the translation."
+            },
+            "key_formulas": {
+              "type": "integer",
+              "x-scope": "shared",
+              "minimum": 0,
+              "default": 3,
+              "description": "How many display formulas the condensed blog keeps."
             }
           }
         }

@@ -7,7 +7,8 @@
     python paper_launch.py post    <launch> [--only x,reddit] [--dry-run]
     python paper_launch.py geo     <launch>            citation tags check, IndexNow, Search Console
     python paper_launch.py site    <launch> [--apply]  home news item, post staging, publications entry, push
-    python paper_launch.py github  <launch> [--apply]  repo About and topics, README links block, CITATION.cff, llms.txt, release
+    python paper_launch.py github  <launch> [--apply]  repo About and topics, short README, CITATION.cff, llms.txt, release
+    python paper_launch.py zh-blog <launch> [--source blog.md]  translate, check and condense the Chinese blog for Zhihu and Juejin
     python paper_launch.py after-arxiv <launch> <arxiv-id>
 
 <launch> names a folder under the companion's launches/ holding launch.json (see SKILL.md).
@@ -17,6 +18,7 @@ import datetime
 import hashlib
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -38,7 +40,7 @@ def settings():
     cfg = load_config(__file__)
     keys = ["author", "platforms", "reddit_subreddit", "browser", "rewriter"]
     s = {k: cfg.get("settings", "/" + k) for k in keys}
-    for opt in ("site", "github"):
+    for opt in ("site", "github", "zh_blog"):
         try:
             s[opt] = cfg.get("settings", "/" + opt)
         except Exception:
@@ -246,7 +248,7 @@ def cmd_post(args):
            "hero_image": figure_png.get(spec.get("hero_figure", "")), "x_images": {0: figure_png.get(spec.get("hero_figure", ""))}}
     plan = []
     for plat in want:
-        if plat in done:
+        if plat in done and not (args.update and plat == "zhihu" and spec.get("zhihu_article")):
             print(plat, ": already posted, skipped")
         elif plat not in approval["platforms"]:
             print(plat, ": not approved, skipped")
@@ -263,8 +265,8 @@ def cmd_post(args):
         for plat in plan:
             page = browser.contexts[0].new_page()
             try:
-                url = adapters.ADAPTERS[plat](page, copy["platforms"][plat]["copy"], ctx)
-                log(lay, args.launch, {"platform": plat, "status": "posted", "url": url})
+                url = adapters.ADAPTERS[plat](page, blog_copy(work, spec, s, copy["platforms"][plat]["copy"], plat), ctx)
+                log(lay, args.launch, {"platform": plat, "status": "updated" if plat in done else "posted", "url": url})
                 print(plat, ": posted", url or "")
             except Exception as e:
                 log(lay, args.launch, {"platform": plat, "status": "unclear", "error": str(e)[:300]})
@@ -337,6 +339,49 @@ def cmd_github(args):
         print("(dry run; pass --apply to edit, commit, push and release)")
 
 
+def zh_title(spec, s):
+    prefix = (s.get("zh_blog") or {}).get("title_prefix", "【研究分享】")
+    return prefix + (spec.get("zh_question") or spec["title"])
+
+
+def cmd_zh_blog(args):
+    lay, s = layout(), settings()
+    spec = load_spec(lay, args.launch)
+    zb = s.get("zh_blog") or {}
+    src = Path(args.source or spec.get("blog_source") or spec["paper"]).read_text(encoding="utf-8")
+    for pat in spec.get("blog_strip", []):  # source-only lines, such as a draft notice
+        src = re.sub(pat, "", src, flags=re.M)
+    work = work_dir(lay, args.launch)
+    print("translating", flush=True)
+    tr, tprob = copywriter.translate(src, s["rewriter"], zb.get("glossary", {}), zb.get("chunk_chars", 9000))
+    (work / "translation.md").write_text(tr, encoding="utf-8", newline="\n")
+    figs = spec.get("zh_blog_figures") or [f["name"] for f in spec.get("figures", [])]
+    print("condensing", flush=True)
+    blog, bprob = copywriter.condense(tr, s["rewriter"], figs, zb.get("condense_ratio", 0.4), zb.get("key_formulas", 3))
+    (work / "blog.md").write_text(blog, encoding="utf-8", newline="\n")
+    report = {"title": zh_title(spec, s), "translation_chunks_with_problems": tprob, "blog_problems": bprob,
+              "translation_chars": len(tr), "blog_chars": len(blog)}
+    (work / "zh_blog_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    print("translation:", work / "translation.md")
+    print("blog:", work / "blog.md", f"({len(blog)} of {len(tr)} chars)")
+    print("title:", report["title"])
+    print("problems:", json.dumps({"translation": tprob, "blog": bprob}, ensure_ascii=False) if (tprob or bprob) else "none")
+
+
+def blog_copy(work, spec, s, copy, plat):
+    """Zhihu and Juejin post the checked Chinese blog when zh-blog has produced one."""
+    p = work / "blog.md"
+    if plat not in ("zhihu", "juejin") or not p.exists():
+        return copy
+    names = {f["name"] for f in spec.get("figures", [])}
+    body = re.sub(r"!\[[^\]]*\]\([^)]*?([\w-]+)\.(?:svg|png|pdf|jpg)\)",
+                  lambda m: "[[fig:" + m.group(1) + "]]" if m.group(1) in names else m.group(0), p.read_text(encoding="utf-8"))
+    out = dict(copy, title=zh_title(spec, s), body=body)
+    if plat == "juejin" and not out.get("summary"):
+        out["summary"] = re.sub(r"\s+", " ", re.sub(r"[#*>\[\]()!]", "", body))[:100]
+    return out
+
+
 def cmd_after_arxiv(args):
     lay = layout()
     spec = load_spec(lay, args.launch)
@@ -347,7 +392,7 @@ def cmd_after_arxiv(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("plan", "review", "approve", "post", "geo", "site", "github", "after-arxiv"):
+    for name in ("plan", "review", "approve", "post", "geo", "site", "github", "zh-blog", "after-arxiv"):
         sp = sub.add_parser(name)
         sp.add_argument("launch")
         if name == "plan":
@@ -358,13 +403,16 @@ def main():
         if name == "post":
             sp.add_argument("--only", default="")
             sp.add_argument("--dry-run", action="store_true")
+            sp.add_argument("--update", action="store_true", help="update the existing Zhihu article named by launch.json zhihu_article")
         if name in ("site", "github"):
             sp.add_argument("--apply", action="store_true")
+        if name == "zh-blog":
+            sp.add_argument("--source", default="")
         if name == "after-arxiv":
             sp.add_argument("arxiv_id")
     args = ap.parse_args()
     {"plan": cmd_plan, "review": cmd_review, "approve": cmd_approve, "post": cmd_post, "geo": cmd_geo,
-     "site": cmd_site, "github": cmd_github, "after-arxiv": cmd_after_arxiv}[args.cmd](args)
+     "site": cmd_site, "github": cmd_github, "zh-blog": cmd_zh_blog, "after-arxiv": cmd_after_arxiv}[args.cmd](args)
 
 
 if __name__ == "__main__":

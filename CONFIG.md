@@ -21,6 +21,7 @@ Optional groups:
 
 - `settings /site` is off while absent; turn it on with `set settings /site/base_url <value>`.
 - `settings /github` is off while absent; turn it on with `set settings /github/repo <value>`.
+- `settings /zh_blog` is off while absent; turn it on with `set` on any of its fields.
 <!-- /generated:config-setup -->
 
 ## Documents
@@ -63,6 +64,12 @@ Optional groups:
 | `/github/clone_path` | string or null | `null` | per-machine |  | Local clone the github step edits; null limits the step to repository settings. Path: external. |
 | `/github/gh_account` | string or null | `null` | per-user |  | gh account to switch to for this repository; the previous active account is restored afterwards. |
 | `/github/topics` | array of string | `[]` | per-user |  | Repository topics to add; they are search keywords on GitHub. |
+| `/zh_blog` | group | off while absent | | | Chinese blog built from the English blog for Zhihu and Juejin. |
+| `/zh_blog/glossary` | object | `{}` | per-user |  | Fixed English-to-Chinese term pairs the translation must use. |
+| `/zh_blog/title_prefix` | string | `"\u3010\u7814\u7a76\u5206\u4eab\u3011"` | per-user |  | Prefix of the Chinese title, followed by the paper's question title. |
+| `/zh_blog/chunk_chars` | integer | `9000` | shared |  | Largest chunk sent for translation; chunks split at level-2 headings. |
+| `/zh_blog/condense_ratio` | number | `0.4` | shared |  | Target length of the condensed blog relative to the translation. |
+| `/zh_blog/key_formulas` | integer | `3` | shared |  | How many display formulas the condensed blog keeps. |
 
 - `/author/name`: Synthetic example: `"Alex Doe"`.
 - `/author/handles`: Synthetic example: `{"x": "alexdoe_ai"}`.
@@ -76,6 +83,7 @@ Optional groups:
 - `/github/clone_path`: Synthetic example: `"~/code/example-paper-code"`.
 - `/github/gh_account`: Synthetic example: `"alexdoe"`.
 - `/github/topics`: Synthetic example: `["mixture-of-experts", "llm-inference"]`.
+- `/zh_blog/glossary`: Synthetic example: `{"ceiling": "上限", "fork": "分叉"}`.
 <!-- /generated:config-fields -->
 
 ## Assets
@@ -100,4 +108,5 @@ No runtime variables beyond the field overrides above.
 
 <!-- generated:config-versions -->
 - Schema 1 (identity): Adopt config.schema.json.
+- Schema 2 (identity): Add optional zh_blog group.
 <!-- /generated:config-versions -->

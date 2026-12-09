@@ -207,3 +207,84 @@ def rules_check(platform, copy, spec, paper_text):
     if extra:
         problems.append("numbers not found in the paper: " + ", ".join(extra[:8]))
     return problems
+
+
+# ---------------- Chinese blog: translate, check, condense ----------------
+CJK_HALF = re.compile(r"[一-鿿][,;:!?][一-鿿]")
+IMAGE = re.compile(r"^!\[[^\]]*\]\([^)]+\)", re.M)
+REF = re.compile(r"\[\d+(?:,\s*\d+)*\]")
+
+TRANSLATE = ("把下面这段英文论文博客忠实翻译成中文。要求：自然的中文，不要翻译腔；术语按下表统一：{glossary}；"
+             "方法名、模型名、数据集名保留英文；$...$ 和 $$...$$ 内的数学逐字保留；保留 Markdown 结构、图片行、[n] 引用和所有网址；"
+             "图注开头的 **Figure N.** 写成 **图 N.**，表注 **Table N.** 写成 **表 N.**；不用破折号；中文之间用全角标点。只输出译文。")
+CONDENSE = ("把下面这篇中文论文博客压缩成一篇面向技术读者的中文博客，长度约为原文的 {ratio:.0%}。要求：保留开头的信息块（链接和作者）；"
+            "按原文的章节顺序，用简短、不编号的二级标题；只保留这些图：{figures}，每张图一行简短图注，按出现顺序重新编号为图 1、图 2；"
+            "保留最关键的 {formulas} 个展示公式，数学逐字照抄；删去参考文献列表和所有 [n] 引用；结尾用一两句话指向论文和代码链接。"
+            "禁止：「不是……而是……」句式、旁白和预告句、冒号引出的论断、破折号、半角标点夹在中文之间；不得出现原文没有的数字。只输出正文 Markdown。")
+
+
+def split_chunks(md, limit):
+    """Split at level-2 headings into chunks of at most `limit` characters (a longer section stays whole)."""
+    md = re.split(r"\n## References\b", md)[0]
+    parts = re.split(r"(?m)^(?=## )", md)
+    chunks, cur = [], ""
+    for p in parts:
+        if cur and len(cur) + len(p) > limit:
+            chunks.append(cur)
+            cur = ""
+        cur += p
+    if cur.strip():
+        chunks.append(cur)
+    return chunks
+
+
+def strip_fence(text):
+    return re.sub(r"^```(?:markdown|md)?\s*\n|\n```\s*$", "", text.strip())
+
+
+def zh_problems(src, out, condensed=False):
+    """Fidelity of a Chinese version against its source; condensed output may drop content but not invent it."""
+    problems = []
+    if condensed:
+        extra = sorted(numbers(out) - numbers(src))
+        if extra:
+            problems.append("numbers not in the source: " + ", ".join(extra[:8]))
+        lost_math = [m for m in MATH.findall(out) if m not in src]
+        if lost_math:
+            problems.append("formulas not in the source: " + "; ".join(m[:40] for m in lost_math[:3]))
+    else:
+        missing = sorted(numbers(src) - numbers(out))
+        if missing:
+            problems.append("numbers missing: " + ", ".join(missing[:8]))
+        if sorted(MATH.findall(src)) != sorted(MATH.findall(out)):
+            problems.append("formulas changed")
+        if len(IMAGE.findall(src)) != len(IMAGE.findall(out)):
+            problems.append("image lines changed")
+        if len(REF.findall(src)) != len(REF.findall(out)):
+            problems.append("citation count changed")
+    if re.search("[–—]", MATH.sub(" ", out)):
+        problems.append("contains a dash")
+    if CJK_HALF.search(out):
+        problems.append("half-width punctuation between Chinese characters")
+    return problems
+
+
+def translate(md, rewriter, glossary, limit=9000, workers=6):
+    """Translate chunk by chunk in parallel; returns (translation, problems per chunk)."""
+    from concurrent.futures import ThreadPoolExecutor
+    gl = "；".join(f"{k} → {v}" for k, v in glossary.items()) or "（无）"
+    system = TRANSLATE.format(glossary=gl)
+    chunks = split_chunks(md, limit)
+
+    def one(chunk):
+        out = strip_fence(call_model(rewriter, system, chunk))
+        return out, zh_problems(chunk, out)
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        results = list(ex.map(one, chunks))
+    return "\n\n".join(r[0] for r in results), {i + 1: r[1] for i, r in enumerate(results) if r[1]}
+
+
+def condense(translation, rewriter, figures, ratio=0.4, formulas=3):
+    system = CONDENSE.format(ratio=ratio, figures="、".join(figures) or "（全部）", formulas=formulas)
+    out = strip_fence(call_model(rewriter, system, translation))
+    return out, zh_problems(translation, out, condensed=True)

@@ -10,7 +10,7 @@
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v0.1.0](https://img.shields.io/badge/Version-v0.1.0-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 <!-- /generated:badges -->
 
 ## 简介
@@ -26,8 +26,9 @@ python $S approve my-paper          # 看完总览页再确认
 python $S post    my-paper --dry-run
 python $S post    my-paper          # 通过你已登录的 Chrome 发帖，每个平台只发一次
 python $S site    my-paper --apply  # 主页 News、文章、论文列表，然后推送
-python $S github  my-paper --apply  # 仓库简介、话题、链接徽章、CITATION.cff、llms.txt、Release
+python $S github  my-paper --apply  # 仓库简介、话题、精简 README、CITATION.cff、llms.txt、Release
 python $S geo     my-paper          # 检查 Scholar 标签，推送 IndexNow，在 Search Console 请求收录
+python $S zh-blog my-paper          # 中文博客：分段翻译、逐段核对、压缩成知乎和掘金用的版本
 ```
 
 每次发布对应私有伴生仓里的一个 `launch.json`（见 [DATA.md](DATA.md)），字段说明和各平台的规矩写在 [SKILL.md](skills/paper-launch/SKILL.md)。

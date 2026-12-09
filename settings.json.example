@@ -45,5 +45,15 @@
       "mixture-of-experts",
       "llm-inference"
     ]
+  },
+  "zh_blog": {
+    "glossary": {
+      "ceiling": "上限",
+      "fork": "分叉"
+    },
+    "title_prefix": "【研究分享】",
+    "chunk_chars": 9000,
+    "condense_ratio": 0.4,
+    "key_formulas": 3
   }
 }

@@ -196,41 +196,65 @@ def _zhihu_import(page, path):
     page.locator("[role=dialog] input[type=file], .Modal input[type=file]").first.set_input_files(str(path))
 
 
+def _zhihu_clear(page):
+    """Empty the editor and prove it: a failed clear once appended a new body to the old one."""
+    for _ in range(3):
+        page.locator("[contenteditable=true]").first.click()
+        page.keyboard.press("Control+A")
+        page.keyboard.press("Delete")
+        wait(1.5)
+        if len(page.evaluate("() => (document.querySelector('[contenteditable=true]') || {}).innerText || ''").strip()) < 5:
+            return
+    raise AdapterError("could not empty the Zhihu editor; nothing was imported")
+
+
 def post_zhihu(page, copy, ctx):
     """Formulas survive only a Markdown import, and the importer needs hosted images: a docx import
-    of the figures uploads them first, then the editor is cleared and the Markdown is imported."""
+    of the figures uploads them first, then the editor is emptied and the Markdown is imported.
+    With launch.json zhihu_article set, the existing article is edited and updated in place."""
     work = Path(ctx["work"])
+    existing = ctx["spec"].get("zhihu_article")
     names = [f["name"] for f in ctx["spec"].get("figures", []) if "[[fig:" + f["name"] + "]]" in copy["body"]]
-    page.goto("https://zhuanlan.zhihu.com/write")
+    page.goto(existing.rstrip("/") + "/edit" if existing else "https://zhuanlan.zhihu.com/write")
     wait(6)
     urls = {}
     if names:
+        if existing:
+            _zhihu_clear(page)
         md = work / "zhihu_figs.md"
         md.write_text("\n\n".join(f"![]({ctx['figure_png'][n]})" for n in names), encoding="utf-8", newline="\n")
         docx = work / "zhihu_figs.docx"
         subprocess.run(["pandoc", str(md), "-o", str(docx)], check=True)
         _zhihu_import(page, docx)
+        found = []
         for _ in range(60):
             wait(2)
             found = page.evaluate("() => Array.from(document.querySelectorAll('[contenteditable=true] img')).map(i => i.getAttribute('data-original') || i.src)")
             if len(found) >= len(names):
                 break
+        if len(found) < len(names):
+            raise AdapterError("figure upload did not finish")
         urls = dict(zip(names, found))
-        page.locator("[contenteditable=true]").first.click()
-        page.keyboard.press("Control+A")
-        page.keyboard.press("Delete")
-        wait(1)
+    _zhihu_clear(page)
     body = re.sub(r"\[\[fig:([\w-]+)\]\]", lambda m: f"![]({urls.get(m.group(1), '')})", copy["body"])
     md = work / "zhihu_article.md"
     md.write_text(body, encoding="utf-8", newline="\n")
     _zhihu_import(page, md)
     wait(10)
+    imgs = page.evaluate("() => document.querySelectorAll('[contenteditable=true] img').length")
+    if imgs != len(names):
+        raise AdapterError(f"editor holds {imgs} images, expected {len(names)}; not published")
+    heading = next((l[3:].strip() for l in body.splitlines() if l.startswith("## ")), None)
+    if heading:
+        seen = page.evaluate("(h) => (document.querySelector('[contenteditable=true]').innerText.split(h).length - 1)", heading)
+        if seen != 1:
+            raise AdapterError(f"heading '{heading[:20]}' appears {seen} times; not published")
     t = page.locator("textarea[placeholder*='标题'], input[placeholder*='标题']").first
     t.click()
     page.keyboard.press("Control+A")
     page.keyboard.type(copy["title"], delay=20)
     wait(4)
-    page.get_by_role("button", name="发布").last.click()
+    page.get_by_role("button", name="更新" if existing else "发布").last.click()
     wait(5)
     if "/edit" in page.url or "/write" in page.url:
         raise AdapterError("publish did not leave the editor; check the publish settings dialog")

@@ -35,6 +35,8 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `figures`, `hero_figure` | `[{"name", "png"}]`; copy refers to them as `[[fig:<name>]]` |
 | `news_text`, `site_post`, `site_publication` | Optional site items: home news line, a ready post file, a publications entry (`file`, `entry`) |
 | `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
+| `readme` | Optional README content (authors, affiliations, teaser, intro, four bullets, news, install, quickstart, predictors, measure, bibtex, license; `write: true` to replace the README) |
+| `blog_source`, `blog_strip`, `zh_question`, `zh_blog_figures`, `zhihu_article` | Optional Chinese blog inputs: the English blog Markdown, line patterns to drop from it first, the question title, the figures to keep, and an existing Zhihu article to update |
 
 ## Steps
 
@@ -48,7 +50,8 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | 2 | read the page | Fix any red card by editing `copy.json`, then `review` to recheck and rebuild the page |
 | 3 | `approve` | Records the hash of the reviewed copy; later edits void the approval |
 | 4 | `post` (`--dry-run` first) | Posts each approved platform through the author's logged-in Chrome at `/browser/cdp_url`, once; every attempt goes to `launch-log` |
-| 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, README links block, CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |
+| 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, a README in the short shape (checked, or generated from `readme`), CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |
+| 5b | `zh-blog` | Translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` under the title `/zh_blog/title_prefix` plus `zh_question` |
 | 6 | `geo` | Checks the Google Scholar `citation_*` tags, pings IndexNow, requests indexing and resubmits the sitemap in Search Console |
 | 7 | `after-arxiv <id>` | Drafts the HF Daily Papers submission, awesome-list line and PR title, and the follow-up reply |
 
@@ -57,8 +60,13 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 - **X:** the thread's first post carries the paper and code links; the first post is pinned.
 - **Reddit:** some subreddits accept the tag only at the end of the title (`Title [R]`); flair is required.
 - **Zhihu:** formulas survive only a Markdown import, and that import needs hosted images, so the
-  figures are uploaded first through a docx import of the same draft.
+  figures are uploaded first through a docx import of the same draft. The editor is emptied and
+  proven empty before each import, the image count and the first heading are checked once more
+  before publishing, and `post --update` edits the article in `zhihu_article` and clicks 更新.
 - **Juejin:** images go through the editor's upload button; publishing needs a bound phone number.
+- **GitHub README:** one short shape (header with badges and authors, Introduction with four
+  bullets, News, Installation, Quickstart, optional Trained Predictors and Measure a New Model,
+  Citation, License, at most one table); detail tables go to `docs/REPRODUCE.md`.
 - **Hugging Face:** Articles need a paid plan; the adapter writes a Post.
 - **Xiaohongshu:** no adapter; the review page holds the copy and images to post by hand.
 

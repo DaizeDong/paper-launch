@@ -5,6 +5,12 @@
       "to": 1,
       "kind": "identity",
       "summary": "Adopt config.schema.json"
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "kind": "identity",
+      "summary": "Add optional zh_blog group"
     }
   ]
 }

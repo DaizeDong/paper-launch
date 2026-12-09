@@ -201,6 +201,8 @@ def rules_check(platform, copy, spec, paper_text):
         if missing:
             problems.append("body lacks links: " + ", ".join(missing))
     joined = json.dumps(copy, ensure_ascii=False)
+    if re.search("[–—]", MATH.sub(" ", joined)):
+        problems.append("contains an en or em dash; write ranges as 'to' and split dashed clauses")
     extra = sorted(numbers(joined) - numbers(paper_text) - numbers(json.dumps(spec, ensure_ascii=False)))
     if extra:
         problems.append("numbers not found in the paper: " + ", ".join(extra[:8]))

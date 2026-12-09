@@ -197,11 +197,19 @@ def cmd_review(args):
         sys.exit("no copy.json yet; run plan first")
     copy = json.loads(cp.read_text(encoding="utf-8"))
     paper = Path(spec["paper"]).read_text(encoding="utf-8")
+    work = work_dir(lay, args.launch)
+    s = settings()
     for plat, c in copy["platforms"].items():  # recheck after hand edits
+        if plat in ("zhihu", "juejin") and (work / "blog.md").exists():
+            # these platforms post blog.md, so the card shows and checks exactly that text
+            c["copy"] = blog_copy(work, spec, s, c["copy"], plat)
+            c["source"] = "blog.md"
+            if spec.get("zh_blog_file"):
+                c["approved"] = True
+                c["notes"] = ["approved, verbatim"]
         if c["copy"]:
             c["problems"] = copywriter.rules_check(plat, c["copy"], spec, paper)
     cp.write_text(json.dumps(copy, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
-    work = work_dir(lay, args.launch)
     page = review_page(work, spec, copy, banners(work, seed=spec.get("banner_seed", 11)))
     bad = [p for p, c in copy["platforms"].items() if c["problems"]]
     print("review page:", page)
@@ -397,7 +405,7 @@ def blog_copy(work, spec, s, copy, plat):
     prefix = (s.get("zh_blog") or {}).get("title_prefix", "【研究分享】")
     title = zh_title(spec, s) if spec.get("zh_question") or not copy.get("title") else prefix + copy["title"]
     out = dict(copy, title=title, body=body)
-    if plat == "juejin" and not out.get("summary"):
+    if plat == "juejin" and (spec.get("zh_blog_file") or not out.get("summary")):  # an approved blog supplies its own summary
         out["summary"] = re.sub(r"\s+", " ", re.sub(r"[#*>\[\]()!]", "", body))[:100]
     return out
 

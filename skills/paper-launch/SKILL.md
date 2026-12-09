@@ -49,7 +49,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | Step | Command | What it does |
 |---|---|---|
 | 1 | `plan` | Takes each platform in `copy_files` verbatim and only checks it; writes copy for every other platform in `/platforms`, de-AIs every text field, keeps the original where a rewrite changes a number, formula, link or figure placeholder, checks platform rules, writes `launch-copy`, renders the banners and the review page |
-| 2 | read the page | Fix any red card by editing `copy.json`, then `review` to recheck and rebuild the page |
+| 2 | read the page | Fix any red card by editing `copy.json`, then `review` to recheck and rebuild the page. Once `blog.md` exists, the Zhihu and Juejin cards show and check that file, the text those platforms post; with an approved blog the Juejin summary also comes from it |
 | 3 | `approve` | Records the hash of the reviewed copy; later edits void the approval |
 | 4 | `post` (`--dry-run` first) | Posts each approved platform through the author's logged-in Chrome at `/browser/cdp_url`, once; every attempt goes to `launch-log` |
 | 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, a README in the short shape (checked, or generated from `readme`), CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |

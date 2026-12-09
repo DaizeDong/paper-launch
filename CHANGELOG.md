@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.2] - 2026-12-09
+
+- Owner-approved texts are used verbatim and only checked: `launch.json` fields `zh_blog_file` (the Chinese blog) and `copy_files` (per-platform copy, JSON or Markdown) skip generation in `zh-blog` and `plan`, and the review page marks them approved, verbatim. They live in the launch's new `approved/` folder in the companion.
+- Draft and status lines (English or Chinese) are always dropped from the source before translating and from the condensed blog.
+
 ## [0.2.1] - 2026-12-09
 
 - X: every selector is scoped to the compose dialog (the Home composer behind it reuses the same ids), a reply image attaches to its own post, and a missing dialog stops with "not logged in".

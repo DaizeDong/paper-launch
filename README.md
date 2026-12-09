@@ -15,7 +15,7 @@ Launch a research paper on every platform from one reviewed page.
 
 ## What It Is
 
-paper-launch reads a paper's Markdown source and writes copy for X, Reddit, Hacker News, LinkedIn, Zhihu, Juejin, Hugging Face and Xiaohongshu, removes the AI tone with a model and checks in code that every number, formula and link survived. It renders a text-free abstract banner and lays every platform's copy and images out on one local review page. After you approve, one command posts through your own logged-in browser, updates your site and code repository, and asks search engines to index the paper page. Real launch records live only in your private companion repository. The full procedure is in [SKILL.md](skills/paper-launch/SKILL.md).
+paper-launch reads a paper's Markdown source and writes copy for X, Reddit, Hacker News, LinkedIn, Zhihu, Juejin, Hugging Face and Xiaohongshu, removes the AI tone with a model and checks in code that every number, formula and link survived. It renders a text-free abstract banner and lays every platform's copy and images out on one local review page. After you approve, one command posts through your own logged-in browser, updates your site and code repository, and asks search engines to index the paper page. Texts you have already approved are used verbatim and only checked. Real launch records live only in your private companion repository. The full procedure is in [SKILL.md](skills/paper-launch/SKILL.md).
 
 ## Use
 

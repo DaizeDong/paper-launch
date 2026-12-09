@@ -41,6 +41,12 @@
               "path": "log.jsonl",
               "format": "jsonl",
               "description": "Every post attempt with platform, status and the public URL it produced."
+            },
+            "launch-approved": {
+              "path": "approved",
+              "type": "tree",
+              "writer": "owner",
+              "description": "Owner-approved texts used verbatim: the Chinese blog and per-platform copy files that launch.json names."
             }
           }
         }

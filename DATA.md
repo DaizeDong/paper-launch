@@ -41,6 +41,7 @@ Generated from `layout.json`. Code asks for an address; the tree decides the pat
     - `copy.json` `launch-copy`: Generated and de-AI'd copy per platform with the fidelity report; the reviewed text.
     - `approval.json` `launch-approval`: What the author approved on the review page and when.
     - `log.jsonl` `launch-log`: Every post attempt with platform, status and the public URL it produced.
+    - `approved/` `launch-approved`: Owner-approved texts used verbatim: the Chinese blog and per-platform copy files that launch.json names (written by the owner).
 - local, `%LOCALAPPDATA%/skill-local/paper-launch-<id8>/`: losable caches, logs and scratch
   - `work/` `work`: Banners, review pages and browser screenshots; rebuilt from the launch files.
 

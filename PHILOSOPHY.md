@@ -27,3 +27,7 @@ Platforms check and render differently: a subreddit may only accept its tag near
 ### Links Go in the Main Post, Never Only at the End or in a Reply
 
 Readers act on the first post they see; links in a later reply are rarely opened. Rejected alternative: A thread whose links wait in its last post.
+
+### An Owner-Approved Text Is Used Verbatim, Never Regenerated
+
+Once the author has approved a text, a new generation can only change what was already accepted, and the author would have to review it again. Approved texts are copied as they are and only checked. Rejected alternative: Regenerating every run for consistency, which silently replaces wording the author chose.

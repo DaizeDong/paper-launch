@@ -22,6 +22,7 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
 2. Every rewrite must keep the source's numbers, formulas and links, checked by code.
 3. Follow each platform's own form instead of one template.
 4. Links go in the main post, never only at the end or in a reply.
+5. An owner-approved text is used verbatim, never regenerated; the review page marks it approved, verbatim.
 
 ## Inputs
 
@@ -36,7 +37,8 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `news_text`, `site_post`, `site_publication` | Optional site items: home news line, a ready post file, a publications entry (`file`, `entry`) |
 | `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
 | `readme` | Optional README content (authors, affiliations, teaser, intro, four bullets, news, install, quickstart, predictors, measure, bibtex, license; `write: true` to replace the README) |
-| `blog_source`, `blog_strip`, `zh_question`, `zh_blog_figures`, `zhihu_article` | Optional Chinese blog inputs: the English blog Markdown, line patterns to drop from it first, the question title, the figures to keep, and an existing Zhihu article to update |
+| `blog_source`, `blog_strip`, `zh_question`, `zh_blog_figures`, `zhihu_article` | Optional Chinese blog inputs: the English blog Markdown, extra line patterns to drop from it first (draft and status notes are always dropped), the question title, the figures to keep, and an existing Zhihu article to update |
+| `zh_blog_file`, `copy_files` | Owner-approved texts kept under `approved/` in the launch folder: the Chinese blog, and per platform a JSON object of copy fields or Markdown whose `# ` line is the title (X posts split by `---` lines). They are used verbatim and only checked |
 
 ## Steps
 
@@ -46,12 +48,12 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 
 | Step | Command | What it does |
 |---|---|---|
-| 1 | `plan` | Writes copy for each platform in `/platforms`, de-AIs every text field, keeps the original where a rewrite changes a number, formula, link or figure placeholder, checks platform rules, writes `launch-copy`, renders the banners and the review page |
+| 1 | `plan` | Takes each platform in `copy_files` verbatim and only checks it; writes copy for every other platform in `/platforms`, de-AIs every text field, keeps the original where a rewrite changes a number, formula, link or figure placeholder, checks platform rules, writes `launch-copy`, renders the banners and the review page |
 | 2 | read the page | Fix any red card by editing `copy.json`, then `review` to recheck and rebuild the page |
 | 3 | `approve` | Records the hash of the reviewed copy; later edits void the approval |
 | 4 | `post` (`--dry-run` first) | Posts each approved platform through the author's logged-in Chrome at `/browser/cdp_url`, once; every attempt goes to `launch-log` |
 | 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, a README in the short shape (checked, or generated from `readme`), CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |
-| 5b | `zh-blog` | Translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` without its leading H1, under the title `/zh_blog/title_prefix` plus `zh_question` (or the platform copy's own title when `zh_question` is unset) |
+| 5b | `zh-blog` | With `zh_blog_file` set, copies that approved blog verbatim and runs only the checks. Otherwise drops draft and status lines, translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` without its leading H1, under the title `/zh_blog/title_prefix` plus `zh_question` (or the platform copy's own title when `zh_question` is unset) |
 | 6 | `geo` | Checks the Google Scholar `citation_*` tags, pings IndexNow, requests indexing and resubmits the sitemap in Search Console |
 | 7 | `after-arxiv <id>` | Drafts the HF Daily Papers submission, awesome-list line and PR title, and the follow-up reply |
 

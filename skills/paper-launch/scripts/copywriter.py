@@ -223,6 +223,33 @@ CONDENSE = ("把下面这篇中文论文博客压缩成一篇面向技术读者�
             "禁止：「不是……而是……」句式、旁白和预告句、冒号引出的论断、破折号、半角标点夹在中文之间；不得出现原文没有的数字。只输出正文 Markdown。")
 
 
+STATUS_LINE = (r"(?mi)^[ \t>]*[*_]*\s*(?:(?:draft|preprint|work in progress|under review)\b[^\n]{0,80}"
+               r"|(?:初稿|草稿|预印本|未发表|尚未发表)[^\n]{0,40})[*_]*[ \t]*\n?")
+
+
+def strip_status(md):
+    """Drop status notes such as a draft notice, in English or Chinese, so they never reach readers."""
+    return re.sub(STATUS_LINE, "", md)
+
+
+def load_approved(platform, path):
+    """Owner-approved copy for one platform, used verbatim: a JSON object of the copy fields, or
+    Markdown/text whose first '# ' line is the title; an X thread separates posts with '---' lines."""
+    raw = open(path, encoding="utf-8").read()
+    if str(path).endswith(".json"):
+        return json.loads(raw)
+    title = None
+    m = re.match(r"\s*# (.+)\n", raw)
+    if m:
+        title, raw = m.group(1).strip(), raw[m.end():]
+    if platform == "x":
+        return {"posts": [p.strip() for p in re.split(r"(?m)^---\s*$", raw) if p.strip()]}
+    copy = {TEXT_FIELDS[platform][0]: raw.strip()}
+    if title:
+        copy["title"] = title
+    return copy
+
+
 def split_chunks(md, limit):
     """Split at level-2 headings into chunks of at most `limit` characters (a longer section stays whole)."""
     md = re.split(r"\n## References\b", md)[0]

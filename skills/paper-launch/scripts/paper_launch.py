@@ -140,7 +140,8 @@ def review_page(work, spec, copy, banner_paths):
         imgs = "".join(f'<figure><img src="{Path(figs[n]).as_uri()}"><figcaption>{esc(n)}</figcaption></figure>' for n in used if n in figs and figs[n])
         flags = "".join(f"<li>{esc(p)}</li>" for p in c["problems"] + c["notes"])
         status = "bad" if c["problems"] else "ok"
-        cards.append(f'<section class="card {status}"><h2>{esc(plat)}</h2>'
+        mark = ' <span class="n">approved, verbatim</span>' if c.get("approved") else ""
+        cards.append(f'<section class="card {status}"><h2>{esc(plat)}{mark}</h2>'
                      f'<ul class="flags">{flags or "<li>All checks passed.</li>"}</ul>{"".join(parts)}<div class="imgs">{imgs}</div></section>')
     bimgs = "".join(f'<figure><img src="{p.as_uri()}"><figcaption>{esc(n)}</figcaption></figure>' for n, p in banner_paths.items())
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Launch Review</title>
@@ -168,7 +169,13 @@ def cmd_plan(args):
     paper = Path(spec["paper"]).read_text(encoding="utf-8")
     plats = [p for p in (args.only.split(",") if args.only else s["platforms"]) if p in copywriter.PLATFORMS]
     out = {"title": spec["title"], "generated": datetime.datetime.now().isoformat(timespec="seconds"), "platforms": {}}
+    approved = spec.get("copy_files") or {}
     for plat in plats:
+        if plat in approved:  # owner-approved text is used verbatim and only checked
+            copy = copywriter.load_approved(plat, approved[plat])
+            out["platforms"][plat] = {"copy": copy, "approved": True, "notes": ["approved, verbatim"],
+                                      "problems": copywriter.rules_check(plat, copy, spec, paper)}
+            continue
         print("writing", plat, flush=True)
         try:
             copy = copywriter.generate(plat, spec, paper, s["rewriter"], s)
@@ -348,16 +355,26 @@ def cmd_zh_blog(args):
     lay, s = layout(), settings()
     spec = load_spec(lay, args.launch)
     zb = s.get("zh_blog") or {}
-    src = Path(args.source or spec.get("blog_source") or spec["paper"]).read_text(encoding="utf-8")
-    for pat in spec.get("blog_strip", []):  # source-only lines, such as a draft notice
+    src = copywriter.strip_status(Path(args.source or spec.get("blog_source") or spec["paper"]).read_text(encoding="utf-8"))
+    for pat in spec.get("blog_strip", []):  # further source-only lines
         src = re.sub(pat, "", src, flags=re.M)
     work = work_dir(lay, args.launch)
+    if spec.get("zh_blog_file"):  # owner-approved blog: used verbatim, only checked
+        blog = Path(spec["zh_blog_file"]).read_text(encoding="utf-8")
+        (work / "blog.md").write_text(blog, encoding="utf-8", newline="\n")
+        bprob = copywriter.zh_problems(src, blog, condensed=True)
+        report = {"title": zh_title(spec, s), "approved_verbatim": True, "blog_problems": bprob, "blog_chars": len(blog)}
+        (work / "zh_blog_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+        print("blog (approved, verbatim):", work / "blog.md")
+        print("problems:", json.dumps(bprob, ensure_ascii=False) if bprob else "none")
+        return
     print("translating", flush=True)
     tr, tprob = copywriter.translate(src, s["rewriter"], zb.get("glossary", {}), zb.get("chunk_chars", 9000))
     (work / "translation.md").write_text(tr, encoding="utf-8", newline="\n")
     figs = spec.get("zh_blog_figures") or [f["name"] for f in spec.get("figures", [])]
     print("condensing", flush=True)
     blog, bprob = copywriter.condense(tr, s["rewriter"], figs, zb.get("condense_ratio", 0.4), zb.get("key_formulas", 3))
+    blog = copywriter.strip_status(blog)
     (work / "blog.md").write_text(blog, encoding="utf-8", newline="\n")
     report = {"title": zh_title(spec, s), "translation_chunks_with_problems": tprob, "blog_problems": bprob,
               "translation_chars": len(tr), "blog_chars": len(blog)}

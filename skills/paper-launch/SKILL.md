@@ -1,0 +1,66 @@
+---
+name: "paper-launch"
+description: "Launches a research paper on X, Reddit, HN, LinkedIn, Zhihu, Juejin and HF from one reviewed page. Use for “promote my new paper” or “把论文发到各个平台”。"
+---
+
+# paper-launch
+
+Launch one research paper on every channel its readers use: per-platform copy, a de-AI pass whose
+numbers, formulas and links are checked by code, a text-free banner, one review page, then one
+command that posts everything the author approved, updates the author's site and code repository,
+and asks search engines to index the paper page.
+
+Reach companion files by address from [layout.json](../../layout.json), never by a path literal: `fleet_guards.runtime.layout(source_root=REPO)` gives `read_path`, `write_path` and `entries`; a launcher runs `python -m fleet_guards.layout_cli path <repo> <address>`.
+
+Read [CONFIG.md](../../CONFIG.md) before setting up, checking or migrating configuration.
+
+## Invariants
+
+Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
+
+1. Nothing is posted before the author approves the review page.
+2. Every rewrite must keep the source's numbers, formulas and links, checked by code.
+3. Follow each platform's own form instead of one template.
+4. Links go in the main post, never only at the end or in a reply.
+
+## Inputs
+
+The author writes `launches/<launch>/launch.json` in the companion (address `launch-spec`):
+
+| Key | Meaning |
+|---|---|
+| `title`, `paper` | Paper title and the path of its Markdown source |
+| `links` | `paper` (page URL), `pdf`, `code`, `model`, `data`; `paper` and `code` must appear in every main post |
+| `authors`, `summary`, `date` | Disclosure line, one-sentence summary, launch date |
+| `figures`, `hero_figure` | `[{"name", "png"}]`; copy refers to them as `{{fig:<name>}}` |
+| `news_text`, `site_post`, `site_publication` | Optional site items: home news line, a ready post file, a publications entry (`file`, `entry`) |
+| `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
+
+## Steps
+
+All commands are `python skills/paper-launch/scripts/paper_launch.py <command> <launch>`. Run the
+model steps under `credvault exec` (or any secret injector) so the gateway key named by
+`/rewriter/key_env` exists only in the process environment.
+
+| Step | Command | What it does |
+|---|---|---|
+| 1 | `plan` | Writes copy for each platform in `/platforms`, de-AIs every text field, keeps the original where a rewrite changes a number, formula, link or figure placeholder, checks platform rules, writes `launch-copy`, renders the banners and the review page |
+| 2 | read the page | Fix any red card by editing `copy.json`, then `review` to recheck and rebuild the page |
+| 3 | `approve` | Records the hash of the reviewed copy; later edits void the approval |
+| 4 | `post` (`--dry-run` first) | Posts each approved platform through the author's logged-in Chrome at `/browser/cdp_url`, once; every attempt goes to `launch-log` |
+| 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, README links block, CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |
+| 6 | `geo` | Checks the Google Scholar `citation_*` tags, pings IndexNow, requests indexing and resubmits the sitemap in Search Console |
+| 7 | `after-arxiv <id>` | Drafts the HF Daily Papers submission, awesome-list line and PR title, and the follow-up reply |
+
+## Platform Rules the Adapters Encode
+
+- **X:** the thread's first post carries the paper and code links; the first post is pinned.
+- **Reddit:** some subreddits accept the tag only at the end of the title (`Title [R]`); flair is required.
+- **Zhihu:** formulas survive only a Markdown import, and that import needs hosted images, so the
+  figures are uploaded first through a docx import of the same draft.
+- **Juejin:** images go through the editor's upload button; publishing needs a bound phone number.
+- **Hugging Face:** Articles need a paid plan; the adapter writes a Post.
+- **Xiaohongshu:** no adapter; the review page holds the copy and images to post by hand.
+
+An adapter that cannot tell whether a post went through logs `unclear` and stops for that platform;
+check the platform before rerunning, since a duplicate public post is worse than a missing one.

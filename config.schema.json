@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skill-config:paper-launch",
+  "title": "Paper Launch Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "settings"
+  ],
+  "properties": {
+    "settings": {
+      "$ref": "#/$defs/settings"
+    }
+  },
+  "x-config": {
+    "schema_version": 1,
+    "skill": "paper-launch",
+    "discovery": {
+      "env": "PAPER_LAUNCH_CONFIG",
+      "sibling": "paper-launch-config"
+    },
+    "documents": {
+      "settings": {
+        "node": "settings"
+      }
+    },
+    "commands": {
+      "cli": "skills/paper-launch/scripts/config_cli.py"
+    }
+  },
+  "$defs": {
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "author",
+        "browser",
+        "rewriter"
+      ],
+      "properties": {
+        "author": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "description": "Who the copy speaks for.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "x-scope": "per-user",
+              "examples": [
+                "Alex Doe"
+              ],
+              "description": "Author name used in disclosure lines."
+            },
+            "handles": {
+              "type": "object",
+              "x-scope": "per-user",
+              "default": {},
+              "additionalProperties": {
+                "type": "string"
+              },
+              "examples": [
+                {
+                  "x": "alexdoe_ai"
+                }
+              ],
+              "description": "Account handle per platform, used to check the logged-in account before posting."
+            }
+          }
+        },
+        "platforms": {
+          "type": "array",
+          "x-scope": "per-user",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "x",
+              "reddit",
+              "hn",
+              "linkedin",
+              "zhihu",
+              "juejin",
+              "hf",
+              "xiaohongshu"
+            ]
+          },
+          "default": [
+            "x",
+            "reddit",
+            "hn",
+            "linkedin",
+            "zhihu",
+            "juejin",
+            "hf",
+            "xiaohongshu"
+          ],
+          "description": "Platforms to generate copy for and, where an adapter exists, to post to."
+        },
+        "reddit_subreddit": {
+          "type": "string",
+          "x-scope": "per-user",
+          "default": "MachineLearning",
+          "description": "Subreddit for the research post."
+        },
+        "browser": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cdp_url"
+          ],
+          "description": "The logged-in Chrome the adapters drive.",
+          "properties": {
+            "cdp_url": {
+              "type": "string",
+              "x-scope": "per-machine",
+              "examples": [
+                "http://127.0.0.1:9222"
+              ],
+              "description": "DevTools endpoint of a Chrome where the author is logged in to every platform."
+            }
+          }
+        },
+        "rewriter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "description": "Which model writes and de-AIs the copy.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "x-scope": "per-user",
+              "enum": [
+                "llmcall",
+                "openai-compatible"
+              ],
+              "description": "llmcall uses the installed llmcall policy; openai-compatible calls the gateway below.",
+              "examples": [
+                "openai-compatible"
+              ]
+            },
+            "base_url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-scope": "per-user",
+              "default": null,
+              "examples": [
+                "https://gateway.example.com/v1"
+              ],
+              "description": "Chat-completions base URL of an OpenAI-compatible gateway."
+            },
+            "models": {
+              "type": "array",
+              "x-scope": "per-user",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "examples": [
+                [
+                  "model-a",
+                  "model-b"
+                ]
+              ],
+              "description": "Models to try in order; the next is used when one is rate limited or unavailable."
+            },
+            "key_env": {
+              "type": "string",
+              "x-scope": "per-user",
+              "default": "PAPER_LAUNCH_GATEWAY_KEY",
+              "description": "Environment variable that holds the gateway key at run time."
+            }
+          }
+        },
+        "site": {
+          "type": "object",
+          "additionalProperties": false,
+          "x-optional": true,
+          "required": [
+            "base_url"
+          ],
+          "description": "The author's site that hosts the paper page, for search indexing.",
+          "properties": {
+            "base_url": {
+              "type": "string",
+              "x-scope": "per-user",
+              "examples": [
+                "https://alexdoe.example.com"
+              ],
+              "description": "Site root URL."
+            },
+            "indexnow_key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-scope": "per-user",
+              "default": null,
+              "description": "IndexNow key whose key file is served at the site root; null skips IndexNow."
+            },
+            "search_console": {
+              "type": "boolean",
+              "x-scope": "per-user",
+              "default": false,
+              "description": "Request indexing and resubmit the sitemap in Google Search Console through the browser."
+            },
+            "repo_path": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-scope": "per-machine",
+              "x-path": "external",
+              "default": null,
+              "examples": [
+                "~/sites/alexdoe.example.com"
+              ],
+              "description": "Local git clone of the site; the site step writes the news item and post there and pushes it."
+            },
+            "news_file": {
+              "type": "string",
+              "x-scope": "per-user",
+              "default": "_data/news.yml",
+              "description": "YAML list of home-page news items, newest first, each with date and text."
+            },
+            "posts_dir": {
+              "type": "string",
+              "x-scope": "per-user",
+              "default": "_posts",
+              "description": "Folder of dated Markdown posts in the site clone."
+            },
+            "images_dir": {
+              "type": "string",
+              "x-scope": "per-user",
+              "default": "images",
+              "description": "Folder in the site clone that receives the post's figures, one subfolder per launch."
+            }
+          }
+        },
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "x-optional": true,
+          "required": [
+            "repo"
+          ],
+          "description": "The paper's public code repository on GitHub.",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "x-scope": "per-user",
+              "examples": [
+                "alexdoe/example-paper-code"
+              ],
+              "description": "owner/name of the code repository."
+            },
+            "clone_path": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-scope": "per-machine",
+              "x-path": "external",
+              "default": null,
+              "examples": [
+                "~/code/example-paper-code"
+              ],
+              "description": "Local clone the github step edits; null limits the step to repository settings."
+            },
+            "gh_account": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-scope": "per-user",
+              "default": null,
+              "examples": [
+                "alexdoe"
+              ],
+              "description": "gh account to switch to for this repository; the previous active account is restored afterwards."
+            },
+            "topics": {
+              "type": "array",
+              "x-scope": "per-user",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true,
+              "default": [],
+              "examples": [
+                [
+                  "mixture-of-experts",
+                  "llm-inference"
+                ]
+              ],
+              "description": "Repository topics to add; they are search keywords on GitHub."
+            }
+          }
+        }
+      }
+    }
+  }
+}

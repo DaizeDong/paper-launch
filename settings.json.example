@@ -1,0 +1,49 @@
+{
+  "author": {
+    "name": "Alex Doe",
+    "handles": {
+      "x": "alexdoe_ai"
+    }
+  },
+  "platforms": [
+    "x",
+    "reddit",
+    "hn",
+    "linkedin",
+    "zhihu",
+    "juejin",
+    "hf",
+    "xiaohongshu"
+  ],
+  "reddit_subreddit": "MachineLearning",
+  "browser": {
+    "cdp_url": "http://127.0.0.1:9222"
+  },
+  "rewriter": {
+    "kind": "openai-compatible",
+    "base_url": "https://gateway.example.com/v1",
+    "models": [
+      "model-a",
+      "model-b"
+    ],
+    "key_env": "PAPER_LAUNCH_GATEWAY_KEY"
+  },
+  "site": {
+    "base_url": "https://alexdoe.example.com",
+    "indexnow_key": null,
+    "search_console": false,
+    "repo_path": "~/sites/alexdoe.example.com",
+    "news_file": "_data/news.yml",
+    "posts_dir": "_posts",
+    "images_dir": "images"
+  },
+  "github": {
+    "repo": "alexdoe/example-paper-code",
+    "clone_path": "~/code/example-paper-code",
+    "gh_account": "alexdoe",
+    "topics": [
+      "mixture-of-experts",
+      "llm-inference"
+    ]
+  }
+}

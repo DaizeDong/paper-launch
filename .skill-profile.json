@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "selected": {
+    "ROADMAP.md": {
+      "why": "committed public work"
+    },
+    "DATA.md": {
+      "why": "companion needs user setup"
+    },
+    "docs/architecture.md": {
+      "why": "multi-component pipeline"
+    }
+  },
+  "pending": {
+    "docs/setup.md": {
+      "why": "setup needs external accounts",
+      "until": "setup has been exercised once in a real run"
+    },
+    "SECURITY.md": {
+      "why": "it never stores credentials or sessions; it drives a browser the author is already logged in to",
+      "until": "credential storage is implemented and the reporting route is confirmed"
+    },
+    "examples/": {
+      "why": "users need to see input or output shapes",
+      "until": "the shape exists and tools/make_fixtures.py generates it"
+    }
+  },
+  "declined": {},
+  "creator_language": "zh-CN"
+}

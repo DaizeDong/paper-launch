@@ -1,0 +1,59 @@
+{
+  "layout_version": 2,
+  "skill": "paper-launch",
+  "companion": {
+    "config": {
+      "nodes": {
+        "settings": {
+          "path": "settings.json",
+          "format": "json",
+          "description": "Owner-written settings overrides; absent keys take their schema defaults."
+        }
+      }
+    },
+    "data": {
+      "nodes": {
+        "launches": {
+          "path": "launches",
+          "each": "{launch}",
+          "params": {
+            "launch": "[a-z0-9-]+"
+          },
+          "description": "One folder per paper launch.",
+          "nodes": {
+            "launch-spec": {
+              "path": "launch.json",
+              "format": "json",
+              "writer": "owner",
+              "description": "Paper source path, title, links, figures and target date the author writes for one launch."
+            },
+            "launch-copy": {
+              "path": "copy.json",
+              "format": "json",
+              "description": "Generated and de-AI'd copy per platform with the fidelity report; the reviewed text."
+            },
+            "launch-approval": {
+              "path": "approval.json",
+              "format": "json",
+              "description": "What the author approved on the review page and when."
+            },
+            "launch-log": {
+              "path": "log.jsonl",
+              "format": "jsonl",
+              "description": "Every post attempt with platform, status and the public URL it produced."
+            }
+          }
+        }
+      }
+    }
+  },
+  "local": {
+    "nodes": {
+      "work": {
+        "path": "work",
+        "type": "tree",
+        "description": "Banners, review pages and browser screenshots; rebuilt from the launch files."
+      }
+    }
+  }
+}

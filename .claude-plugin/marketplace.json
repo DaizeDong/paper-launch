@@ -1,0 +1,23 @@
+{
+  "name": "paper-launch",
+  "owner": {
+    "name": "DaizeDong"
+  },
+  "metadata": {
+    "description": "Launches a research paper on X, Reddit, HN, LinkedIn, Zhihu, Juejin and HF from one reviewed page. Use for “promote my new paper” or “把论文发到各个平台”。"
+  },
+  "plugins": [
+    {
+      "name": "paper-launch",
+      "source": "./",
+      "description": "Launches a research paper on X, Reddit, HN, LinkedIn, Zhihu, Juejin and HF from one reviewed page. Use for “promote my new paper” or “把论文发到各个平台”。",
+      "tags": [
+        "research",
+        "social-media",
+        "launch",
+        "geo",
+        "agent-skill"
+      ]
+    }
+  ]
+}

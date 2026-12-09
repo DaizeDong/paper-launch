@@ -1,0 +1,18 @@
+{
+  "name": "paper-launch",
+  "version": "0.1.0",
+  "description": "Launches a research paper on X, Reddit, HN, LinkedIn, Zhihu, Juejin and HF from one reviewed page. Use for “promote my new paper” or “把论文发到各个平台”。",
+  "author": {
+    "name": "DaizeDong"
+  },
+  "homepage": "https://github.com/DaizeDong/paper-launch",
+  "license": "MIT",
+  "keywords": [
+    "research",
+    "social-media",
+    "launch",
+    "geo",
+    "agent-skill",
+    "skill"
+  ]
+}

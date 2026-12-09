@@ -1,0 +1,71 @@
+# paper-launch
+
+<!-- generated:languages -->
+**English** | [简体中文](README_CN.md)
+<!-- /generated:languages -->
+
+Launch a research paper on every platform from one reviewed page.
+
+<!-- generated:badges -->
+[![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version: v0.1.0](https://img.shields.io/badge/Version-v0.1.0-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+<!-- /generated:badges -->
+
+## What It Is
+
+paper-launch reads a paper's Markdown source and writes copy for X, Reddit, Hacker News, LinkedIn, Zhihu, Juejin, Hugging Face and Xiaohongshu, removes the AI tone with a model and checks in code that every number, formula and link survived. It renders a text-free abstract banner and lays every platform's copy and images out on one local review page. After you approve, one command posts through your own logged-in browser, updates your site and code repository, and asks search engines to index the paper page. Real launch records live only in your private companion repository. The full procedure is in [SKILL.md](skills/paper-launch/SKILL.md).
+
+## Use
+
+```bash
+S=skills/paper-launch/scripts/paper_launch.py
+python $S plan    my-paper          # copy for every platform, de-AI, fidelity and rule checks, banners, review page
+python $S approve my-paper          # after reading the review page
+python $S post    my-paper --dry-run
+python $S post    my-paper          # posts once per platform through your logged-in Chrome
+python $S site    my-paper --apply  # home news item, post, publications entry, push
+python $S github  my-paper --apply  # repository About, topics, links block, CITATION.cff, llms.txt, release
+python $S geo     my-paper          # Scholar tags, IndexNow, Search Console
+```
+
+Each launch is a `launch.json` in the private companion ([DATA.md](DATA.md)); its fields and the
+platform rules the adapters follow are in [SKILL.md](skills/paper-launch/SKILL.md).
+
+## Install
+
+<!-- generated:install -->
+```text
+/plugin install paper-launch --marketplace DaizeDong/paper-launch
+```
+
+```bash
+npx skills add DaizeDong/paper-launch
+```
+<!-- /generated:install -->
+
+Or clone it and enable the privacy hooks:
+
+```bash
+git clone https://github.com/DaizeDong/paper-launch.git
+cd paper-launch && git config core.hooksPath .githooks
+```
+
+## Documentation
+
+<!-- generated:docs -->
+- [CONFIG.md](CONFIG.md)
+- [DATA.md](DATA.md)
+- [PHILOSOPHY.md](PHILOSOPHY.md)
+- [ROADMAP.md](ROADMAP.md)
+- [docs/architecture.md](docs/architecture.md)
+<!-- /generated:docs -->
+
+## Configuration
+
+Settings live in a private companion repository; [CONFIG.md](CONFIG.md) lists every field and the setup commands. It needs `jsonschema>=4.17` (`requirements.txt`) and the `fleet_guards` package.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

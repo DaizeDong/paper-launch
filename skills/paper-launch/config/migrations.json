@@ -1,0 +1,10 @@
+{
+  "transitions": [
+    {
+      "from": 0,
+      "to": 1,
+      "kind": "identity",
+      "summary": "Adopt config.schema.json"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# paper-launch Design Philosophy
+
+Launching one research paper on every channel its readers use in a single reviewed pass, with copy that keeps the paper's numbers, formulas and links exactly.
+
+## What It Will Not Trade Away
+
+Posting anything the author has not seen on the review page, and copy that changes a number, a formula or a link of the paper.
+
+## Boundaries
+
+It does not write or edit the paper, reply to comments, grow accounts, solve captchas or log in for the author. Platforms without a working adapter get a ready-to-paste draft instead.
+
+## Principles
+
+### Nothing Is Posted Before the Author Approves the Review Page
+
+Every post is public and speaks in the author's name; a wrong number on six platforms cannot be recalled. Rejected alternative: Publishing each platform as soon as its copy is generated, which is faster but puts unread text in public.
+
+### Every Rewrite Must Keep the Source's Numbers, Formulas and Links, Checked by Code
+
+Style rewriting by a model drifts facts quietly: a percentage changes, a formula loses a backslash, a link is dropped. Rejected alternative: Trusting the rewriting model, or a second model as judge, to notice its own changes.
+
+### Follow Each Platform's Own Form Instead of One Template
+
+Platforms check and render differently: a subreddit may only accept its tag near the end of the title, a Zhihu import keeps formulas only from Markdown, the first post of a thread is the only one most readers see. Rejected alternative: One cross-posted text trimmed to length, which fails checks and buries the links.
+
+### Links Go in the Main Post, Never Only at the End or in a Reply
+
+Readers act on the first post they see; links in a later reply are rarely opened. Rejected alternative: A thread whose links wait in its last post.

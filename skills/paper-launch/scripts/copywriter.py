@@ -33,7 +33,7 @@ RULES = {
               "文末单独几行放论文、代码等链接。"
               '返回 {"title": "...", "body": "..."}。'),
     "juejin": ("掘金技术文章，中文。开头一段引用块列出首发地址、PDF、代码、预测器和数据链接以及作者，然后按问题、方法、实验、结论展开，"
-               "数字和公式与论文一致；在合适位置单独一行放 [[fig:<图名>]]。另给 100 字以内的摘要和 3 个标签。"
+               "数字和公式与论文一致；在合适位置单独一行放 [[fig:<图名>]]。另给 100 字以内的摘要和 3 个掘金已有的标签（如 LLM、AIGC、人工智能、深度学习、机器学习，不要自造标签）。"
                '返回 {"title": "...", "summary": "...", "tags": ["..."], "body": "..."}。'),
     "hf": ("A Hugging Face Post in English, under 1,800 characters: the question, the method in two sentences, "
            "3 to 4 findings as dash bullets with numbers, then the links each on its own line. "

@@ -26,8 +26,12 @@ def post_x(page, copy, ctx):
     posts = copy["posts"]
     page.goto("https://x.com/compose/post")
     wait(5)
+    # /compose/post opens a modal over Home, whose inline composer reuses the same test ids.
+    dlg = page.locator('[role="dialog"]').filter(has=page.locator('[data-testid="tweetButton"]')).first
+    if not dlg.locator('[data-testid="tweetTextarea_0"]').count():
+        raise AdapterError("X compose dialog not found; log in to X in the browser first")
     for i, text in enumerate(posts):
-        box = page.locator(f'[data-testid="tweetTextarea_{i}"]').first
+        box = dlg.locator(f'[data-testid="tweetTextarea_{i}"]').first
         box.click()
         for j, line in enumerate(text.split("\n")):
             if line:
@@ -36,12 +40,14 @@ def post_x(page, copy, ctx):
                 page.keyboard.press("Shift+Enter")
         img = (ctx.get("x_images") or {}).get(i)
         if img:
-            page.locator('input[data-testid="fileInput"]').nth(i).set_input_files(img)
+            # one file input per dialog; it attaches to the focused post
+            box.click()
+            dlg.locator('input[data-testid="fileInput"]').first.set_input_files(img)
             wait(4)
         if i < len(posts) - 1:
-            page.locator('[data-testid="addButton"]').click()
+            dlg.locator('[data-testid="addButton"]').click()
             wait(1)
-    page.locator('[data-testid="tweetButton"]').click()
+    dlg.locator('[data-testid="tweetButton"]').click()
     wait(8)
     handle = ctx["settings"]["author"].get("handles", {}).get("x")
     if not handle:
@@ -68,6 +74,8 @@ def post_reddit(page, copy, ctx):
     sub = ctx["settings"].get("reddit_subreddit", "MachineLearning")
     page.goto(f"https://www.reddit.com/r/{sub}/submit/?type=TEXT")
     wait(7)
+    if not page.locator('textarea[name="title"]').count():
+        raise AdapterError("not logged in to Reddit (no submit form); nothing was posted")
     page.locator('textarea[name="title"]').click()
     page.keyboard.type(copy["title"], delay=3)
     sw = page.get_by_text("Switch to Markdown")
@@ -100,48 +108,80 @@ def post_reddit(page, copy, ctx):
 
 # ---------- Hacker News ----------
 def post_hn(page, copy, ctx):
+    page.goto("https://news.ycombinator.com/")
+    wait(2)
+    me = page.locator("a#me")
+    if not me.count():
+        raise AdapterError("not logged in to Hacker News")
+    user = me.get_attribute("href").split("id=", 1)[1]  # usernames are case-sensitive; trust the session, not settings
     page.goto("https://news.ycombinator.com/submit")
     wait(3)
-    if not page.locator('input[name="title"]').count():
-        raise AdapterError("not logged in to Hacker News")
-    page.fill('input[name="title"]', copy["title"])
-    page.fill('input[name="url"]', copy["url"])
-    page.locator('input[type="submit"]').click()
+    form = page.locator('form:has(input[name="title"])')
+    form.locator('input[name="title"]').fill(copy["title"])
+    form.locator('input[name="url"]').fill(copy["url"])
+    form.locator('input[type="submit"]').click()
     wait(5)
-    page.goto("https://news.ycombinator.com/submitted?id=" + ctx["settings"]["author"].get("handles", {}).get("hn", ""))
+    if "item?id=" in page.url:
+        raise AdapterError("HN already has this URL at " + page.url + "; nothing new was posted, the comment was not added")
+    if "/newest" not in page.url:
+        raise AdapterError("HN did not accept the submission: " + page.locator("body").inner_text()[:200])
+    page.goto("https://news.ycombinator.com/submitted?id=" + user)
     wait(3)
-    link = page.locator("tr.athing").first.locator("xpath=following-sibling::tr[1]//a[contains(@href,'item?id=')]").last
-    url = "https://news.ycombinator.com/" + link.get_attribute("href")
+    url = None
+    for row in page.locator("tr.athing").all()[:5]:
+        if row.locator("span.titleline > a").first.get_attribute("href") == copy["url"]:
+            url = "https://news.ycombinator.com/item?id=" + row.get_attribute("id")
+            break
+    if not url:
+        raise AdapterError("submitted, but the story was not found under " + user + "; check before retrying")
     if copy.get("comment"):
         page.goto(url)
         wait(3)
-        box = page.locator('textarea[name="text"]')
+        box = page.locator('form[action="comment"] textarea[name="text"]')
         if box.count():
             box.fill(copy["comment"])
-            page.locator('input[type="submit"]').click()
+            page.locator('form[action="comment"] input[type="submit"]').click()
             wait(3)
         else:
-            ctx["notes"].append("hn: no comment box for this account; the comment was not posted")
+            ctx["notes"].append("hn: " + url + " has no comment box (story dead or account restricted); the comment was not posted")
     return url
 
 
 # ---------- Hugging Face Post ----------
 def post_hf(page, copy, ctx):
+    """New Post dialog on /posts: a native <dialog open> holding a form with textarea[name=content]
+    (maxlength 2000), one image input and a submit button that stays disabled while the account is
+    over its post quota (the dialog then shows "You have exceeded your post quotas ...")."""
     page.goto("https://huggingface.co/posts")
     wait(4)
     page.get_by_role("button", name=re.compile(r"New\s*Post")).first.click()
     wait(2)
-    d = page.locator("dialog[open], [role=dialog]").first
-    d.locator("textarea, [contenteditable=true]").first.fill(copy["text"])
+    d = page.locator("dialog[open]").first
+    quota = d.get_by_text(re.compile(r"exceeded your post quota", re.I))
+    if quota.count():
+        raise AdapterError("Hugging Face post quota exceeded: " + quota.first.inner_text().strip())
+    box = d.locator("textarea[name=content]")
+    box.fill(copy["text"])
+    if box.input_value() != copy["text"]:
+        raise AdapterError("the HF editor did not take the full text (limit 2,000 characters)")
     img = ctx.get("hero_image")
-    if img and d.locator("input[type=file]").count():
+    if img:
         d.locator("input[type=file]").first.set_input_files(img)
-        wait(4)
-    d.get_by_role("button", name="Post", exact=True).click()
-    wait(5)
-    if "/posts/" not in page.url:
-        raise AdapterError("no post URL after submitting")
-    return page.url
+        for _ in range(30):
+            wait(1)
+            if d.locator("img[src*='cdn-uploads.huggingface.co']").count():
+                break
+        else:
+            raise AdapterError("the HF image upload did not finish; not posted")
+    btn = d.locator("button[type=submit]")
+    if btn.is_disabled():
+        raise AdapterError("the HF Post button is disabled (post quota or empty form); not posted")
+    btn.click()
+    for _ in range(20):
+        wait(1)
+        if re.search(r"huggingface\.co/posts/[^/?#]+/\d+", page.url):
+            return page.url
+    raise AdapterError("submitted, but no post URL appeared; check the profile before retrying")
 
 
 # ---------- Juejin ----------
@@ -170,17 +210,33 @@ def post_juejin(page, copy, ctx):
     wait(2)
     pop = page.locator("[class*=publish-popup]").first
     pop.get_by_text(copy.get("category", "人工智能"), exact=True).first.click()
-    for tag in copy.get("tags", [])[:3]:
+    picked = []  # Juejin only accepts tags from its own catalog; a free-form tag has no option
+    for tag in list(dict.fromkeys(copy.get("tags", []) + ["LLM", "人工智能", "深度学习"])):
+        if len(picked) == 3:
+            break
         pop.locator(".byte-select__content-wrap").first.click()
         page.keyboard.type(tag, delay=30)
-        wait(1.5)
-        opts = page.locator(".byte-select-option:visible")
-        texts = [t.strip() for t in opts.all_inner_texts()]
-        if texts:
-            opts.nth(texts.index(tag) if tag in texts else 0).click()
+        texts = []
+        for _ in range(8):
+            wait(0.5)
+            texts = [t.strip() for t in page.locator(".byte-select-option:visible").all_inner_texts()]
+            if texts:
+                break
+        if tag in texts:
+            page.locator(".byte-select-option:visible").nth(texts.index(tag)).click()
+            picked.append(tag)
+        else:  # an unmatched search stays in the box; Backspace on an empty box would drop a picked tag
+            for _ in tag:
+                page.keyboard.press("Backspace")
         wait(0.6)
+    if not picked:
+        raise AdapterError("no Juejin tag matched; the publish button stays disabled")
     pop.locator("textarea").first.fill(copy.get("summary", "")[:100])
-    pop.get_by_role("button", name="确定并发布").click()
+    btn = pop.get_by_role("button", name="确定并发布")
+    wait(2)  # the button enables a moment after the last field changes
+    if not btn.is_enabled():
+        raise AdapterError("确定并发布 is disabled: category, tag or summary missing")
+    btn.click()
     wait(6)
     if "/published" not in page.url:
         raise AdapterError("publish did not finish (an unbound phone number blocks publishing)")
@@ -188,22 +244,35 @@ def post_juejin(page, copy, ctx):
 
 
 # ---------- Zhihu ----------
+_ZH_SELECT_ALL = """() => { const e = document.querySelector('[contenteditable=true]'); e.focus();
+  const r = document.createRange(); r.selectNodeContents(e);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r); }"""
+_ZH_STATE = "() => { const e = document.querySelector('[contenteditable=true]'); return [e.innerText.trim().length, e.querySelectorAll('img').length]; }"
+_ZH_IMGS = "() => Array.from(document.querySelectorAll('[contenteditable=true] img')).map(i => i.getAttribute('data-original') || i.getAttribute('data-actualsrc') || i.src)"
+
+
 def _zhihu_import(page, path):
-    page.get_by_role("button", name="导入").first.click()
-    wait(1)
-    page.get_by_text("导入文档").locator("visible=true").first.click()
+    """A previous import can leave the 导入 menu open, and the toolbar overflows narrow windows, so use
+    the menu item when it already shows and open the menu with a DOM click otherwise."""
+    item = page.get_by_text("导入文档").locator("visible=true")
+    if not item.count():
+        page.get_by_role("button", name="导入").first.evaluate("b => b.click()")
+        wait(1)
+    item.first.click()
     wait(2)
     page.locator("[role=dialog] input[type=file], .Modal input[type=file]").first.set_input_files(str(path))
 
 
 def _zhihu_clear(page):
-    """Empty the editor and prove it: a failed clear once appended a new body to the old one."""
-    for _ in range(3):
-        page.locator("[contenteditable=true]").first.click()
-        page.keyboard.press("Control+A")
-        page.keyboard.press("Delete")
+    """Empty the editor and prove it: a failed clear once appended a new body to the old one.
+    Keyboard select-all stops at figure blocks, so the editor's contents are selected directly."""
+    for _ in range(5):
+        page.evaluate(_ZH_SELECT_ALL)
+        wait(0.3)
+        page.keyboard.press("Backspace")
         wait(1.5)
-        if len(page.evaluate("() => (document.querySelector('[contenteditable=true]') || {}).innerText || ''").strip()) < 5:
+        chars, imgs = page.evaluate(_ZH_STATE)
+        if chars < 5 and imgs == 0:
             return
     raise AdapterError("could not empty the Zhihu editor; nothing was imported")
 
@@ -229,10 +298,10 @@ def post_zhihu(page, copy, ctx):
         found = []
         for _ in range(60):
             wait(2)
-            found = page.evaluate("() => Array.from(document.querySelectorAll('[contenteditable=true] img')).map(i => i.getAttribute('data-original') || i.src)")
-            if len(found) >= len(names):
+            found = page.evaluate(_ZH_IMGS)
+            if len(found) >= len(names) and all("zhimg.com" in u for u in found):
                 break
-        if len(found) < len(names):
+        if len(found) < len(names) or not all("zhimg.com" in u for u in found):
             raise AdapterError("figure upload did not finish")
         urls = dict(zip(names, found))
     _zhihu_clear(page)
@@ -240,8 +309,14 @@ def post_zhihu(page, copy, ctx):
     md = work / "zhihu_article.md"
     md.write_text(body, encoding="utf-8", newline="\n")
     _zhihu_import(page, md)
-    wait(10)
-    imgs = page.evaluate("() => document.querySelectorAll('[contenteditable=true] img').length")
+    imgs = 0
+    for _ in range(60):
+        wait(2)
+        imgs = page.evaluate(_ZH_STATE)[1]
+        if imgs >= len(names):
+            break
+    wait(4)
+    imgs = page.evaluate(_ZH_STATE)[1]
     if imgs != len(names):
         raise AdapterError(f"editor holds {imgs} images, expected {len(names)}; not published")
     heading = next((l[3:].strip() for l in body.splitlines() if l.startswith("## ")), None)
@@ -254,7 +329,7 @@ def post_zhihu(page, copy, ctx):
     page.keyboard.press("Control+A")
     page.keyboard.type(copy["title"], delay=20)
     wait(4)
-    page.get_by_role("button", name="更新" if existing else "发布").last.click()
+    page.get_by_role("button", name="更新" if existing else "发布", exact=True).last.click()
     wait(5)
     if "/edit" in page.url or "/write" in page.url:
         raise AdapterError("publish did not leave the editor; check the publish settings dialog")
@@ -276,14 +351,19 @@ def post_linkedin(page, copy, ctx):
         if i < len(lines) - 1:
             page.keyboard.press("Enter")
     wait(3)
-    btns = page.locator("dialog[open] button, [role=dialog] button")
+    # the feed also carries hidden video-player [role=dialog] nodes; only the open composer counts
+    btns = page.locator("dialog[open] button").locator("visible=true")
     for i in range(btns.count()):
         if re.fullmatch(r"(发布|发帖|Post|动态|发动态)", (btns.nth(i).inner_text() or "").strip()):
+            if not btns.nth(i).is_enabled():
+                raise AdapterError("post button is disabled in the composer")
             btns.nth(i).click()
             break
     else:
         raise AdapterError("post button not found in the composer")
     wait(10)
+    if page.locator("dialog[open] [contenteditable=true]").count():
+        raise AdapterError("composer still open after clicking post; check LinkedIn before rerunning")
     return "https://www.linkedin.com/in/me/recent-activity/all/"
 
 

@@ -376,7 +376,10 @@ def blog_copy(work, spec, s, copy, plat):
     names = {f["name"] for f in spec.get("figures", [])}
     body = re.sub(r"!\[[^\]]*\]\([^)]*?([\w-]+)\.(?:svg|png|pdf|jpg)\)",
                   lambda m: "[[fig:" + m.group(1) + "]]" if m.group(1) in names else m.group(0), p.read_text(encoding="utf-8"))
-    out = dict(copy, title=zh_title(spec, s), body=body)
+    body = re.sub(r"\A\s*# [^\n]*\n+", "", body)  # the title field holds the title; a leading H1 would repeat it
+    prefix = (s.get("zh_blog") or {}).get("title_prefix", "【研究分享】")
+    title = zh_title(spec, s) if spec.get("zh_question") or not copy.get("title") else prefix + copy["title"]
+    out = dict(copy, title=title, body=body)
     if plat == "juejin" and not out.get("summary"):
         out["summary"] = re.sub(r"\s+", " ", re.sub(r"[#*>\[\]()!]", "", body))[:100]
     return out

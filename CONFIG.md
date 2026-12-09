@@ -66,7 +66,7 @@ Optional groups:
 | `/github/topics` | array of string | `[]` | per-user |  | Repository topics to add; they are search keywords on GitHub. |
 | `/zh_blog` | group | off while absent | | | Chinese blog built from the English blog for Zhihu and Juejin. |
 | `/zh_blog/glossary` | object | `{}` | per-user |  | Fixed English-to-Chinese term pairs the translation must use. |
-| `/zh_blog/title_prefix` | string | `"\u3010\u7814\u7a76\u5206\u4eab\u3011"` | per-user |  | Prefix of the Chinese title, followed by the paper's question title. |
+| `/zh_blog/title_prefix` | string | `"\u3010\u7814\u7a76\u5206\u4eab\u3011"` | per-user |  | Prefix of the Chinese title, followed by the launch's zh_question or, without one, the platform copy's own title. |
 | `/zh_blog/chunk_chars` | integer | `9000` | shared |  | Largest chunk sent for translation; chunks split at level-2 headings. |
 | `/zh_blog/condense_ratio` | number | `0.4` | shared |  | Target length of the condensed blog relative to the translation. |
 | `/zh_blog/key_formulas` | integer | `3` | shared |  | How many display formulas the condensed blog keeps. |

@@ -51,24 +51,32 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | 3 | `approve` | Records the hash of the reviewed copy; later edits void the approval |
 | 4 | `post` (`--dry-run` first) | Posts each approved platform through the author's logged-in Chrome at `/browser/cdp_url`, once; every attempt goes to `launch-log` |
 | 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, a README in the short shape (checked, or generated from `readme`), CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |
-| 5b | `zh-blog` | Translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` under the title `/zh_blog/title_prefix` plus `zh_question` |
+| 5b | `zh-blog` | Translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` without its leading H1, under the title `/zh_blog/title_prefix` plus `zh_question` (or the platform copy's own title when `zh_question` is unset) |
 | 6 | `geo` | Checks the Google Scholar `citation_*` tags, pings IndexNow, requests indexing and resubmits the sitemap in Search Console |
 | 7 | `after-arxiv <id>` | Drafts the HF Daily Papers submission, awesome-list line and PR title, and the follow-up reply |
 
 ## Platform Rules the Adapters Encode
 
-- **X:** the thread's first post carries the paper and code links; the first post is pinned.
+- **Login:** the X, Reddit and Hacker News adapters check for a logged-in form before typing and stop with "not logged in" when it is missing.
+- **X:** the thread's first post carries the paper and code links; the first post is pinned. Every
+  selector is scoped to the compose dialog, since the Home composer behind it reuses the same ids.
 - **Reddit:** some subreddits accept the tag only at the end of the title (`Title [R]`); flair is required.
+- **Hacker News:** the username comes from the logged-in session (it is case-sensitive), the story
+  is found by its URL, and a duplicate or rejected submission stops before the first comment.
 - **Zhihu:** formulas survive only a Markdown import, and that import needs hosted images, so the
-  figures are uploaded first through a docx import of the same draft. The editor is emptied and
-  proven empty before each import, the image count and the first heading are checked once more
+  figures are uploaded first through a docx import of the same draft. The editor is emptied by
+  selecting its contents directly and proven empty (no text, no images) before each import, every
+  figure must have a zhimg URL, the image count and the first heading are checked once more
   before publishing, and `post --update` edits the article in `zhihu_article` and clicks 更新.
-- **Juejin:** images go through the editor's upload button; publishing needs a bound phone number.
+- **Juejin:** images go through the editor's upload button; tags must exist in Juejin's catalog
+  (unknown copy tags fall back to LLM, 人工智能, 深度学习), and publishing needs a bound phone number.
 - **GitHub README:** one short shape (header with badges and authors, Introduction with four
   bullets, News, Installation, Quickstart, optional Trained Predictors and Measure a New Model,
   Citation, License, at most one table); detail tables go to a reproduction guide in the code repository's docs folder.
-- **Hugging Face:** Articles need a paid plan; the adapter writes a Post.
+- **Hugging Face:** Articles need a paid plan; the adapter writes a Post of at most 2,000 characters and stops when the account is over its post quota.
 - **Xiaohongshu:** no adapter; the review page holds the copy and images to post by hand.
+
+LinkedIn counts as posted only once the composer has closed.
 
 An adapter that cannot tell whether a post went through logs `unclear` and stops for that platform;
 check the platform before rerunning, since a duplicate public post is worse than a missing one.

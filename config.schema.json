@@ -328,7 +328,7 @@
               "type": "string",
               "x-scope": "per-user",
               "default": "【研究分享】",
-              "description": "Prefix of the Chinese title, followed by the paper's question title."
+              "description": "Prefix of the Chinese title, followed by the launch's zh_question or, without one, the platform copy's own title."
             },
             "chunk_chars": {
               "type": "integer",

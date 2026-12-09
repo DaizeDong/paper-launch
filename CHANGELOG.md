@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.3] - 2026-12-09
+
+- Review page: once `blog.md` exists, the Zhihu and Juejin cards show and check that file, the text those platforms actually post, instead of the older generated copy; with an approved blog the Juejin summary also comes from it.
+
 ## [0.2.2] - 2026-12-09
 
 - Owner-approved texts are used verbatim and only checked: `launch.json` fields `zh_blog_file` (the Chinese blog) and `copy_files` (per-platform copy, JSON or Markdown) skip generation in `zh-blog` and `plan`, and the review page marks them approved, verbatim. They live in the launch's new `approved/` folder in the companion.

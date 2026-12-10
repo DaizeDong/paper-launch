@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.2] - 2026-12-10
+
+- `arxiv-replace` can set the new version's Abstract field: `arxiv.abstract` gives the text, or `arxiv.abstract_from_paper: true` takes it from the paper's Abstract heading or bold line as plain text. With neither, the old abstract stays, as before. The walk used to keep the old abstract even when the paper's abstract had changed.
+
 ## [0.3.1] - 2026-12-10
 
 - `arxiv-replace` resumes an unfinished replacement listed under Article Submissions instead of starting a second one (each start costs a monthly submission), and goes back to Add Files so the new package replaces what is there.

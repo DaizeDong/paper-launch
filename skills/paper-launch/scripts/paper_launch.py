@@ -9,7 +9,10 @@
     python paper_launch.py site    <launch> [--apply]  home news item, post staging, publications entry, push
     python paper_launch.py github  <launch> [--apply]  repo About and topics, short README, CITATION.cff, llms.txt, release
     python paper_launch.py zh-blog <launch> [--source blog.md]  translate, check and condense the Chinese blog for Zhihu and Juejin
-    python paper_launch.py after-arxiv <launch> <arxiv-id>
+    python paper_launch.py arxiv-id <launch> [--account]   find the arXiv ID (public API, or the logged-in account page)
+    python paper_launch.py after-arxiv <launch> [<arxiv-id>] [--apply]  arXiv into code repo, HF cards, site; outreach drafts
+    python paper_launch.py audit   <launch> [--accept-flagged]  result checks, cross-refs, counts, numbers in outputs
+    python paper_launch.py arxiv-replace <launch> [--apply [--submit]]  build and upload a new arXiv version
 
 <launch> names a folder under the companion's launches/ holding launch.json (see SKILL.md).
 """
@@ -27,6 +30,7 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 import copywriter  # noqa: E402
 import adapters  # noqa: E402
+import arxiv_steps  # noqa: E402
 import outlets  # noqa: E402
 from skill_config import load_config  # noqa: E402
 
@@ -298,7 +302,7 @@ def cmd_geo(args):
     site, page_url = s.get("site"), spec.get("links", {}).get("paper")
     if not site or not page_url:
         sys.exit("geo needs settings /site and links.paper")
-    missing = adapters.citation_check(page_url)
+    missing = adapters.citation_check(page_url, spec.get("arxiv_id"))
     print("citation tags missing:", ", ".join(missing) or "none")
     log(lay, args.launch, {"platform": "citation-check", "status": "checked", "missing": missing})
     if site.get("indexnow_key"):
@@ -410,17 +414,117 @@ def blog_copy(work, spec, s, copy, plat):
     return out
 
 
+def browser_page(s):
+    from playwright.sync_api import sync_playwright
+    pw = sync_playwright().start()
+    browser = pw.chromium.connect_over_cdp(s["browser"]["cdp_url"])
+    return pw, browser.contexts[0].new_page()
+
+
+def cmd_arxiv_id(args):
+    lay, s = layout(), settings()
+    spec = load_spec(lay, args.launch)
+    found = arxiv_steps.api_lookup(spec["title"], (s.get("author") or {}).get("name", ""))
+    print("arXiv API:", f"{found[0]} (v{found[1]})" if found else "no entry with this title and author yet")
+    if args.account:
+        pw, page = browser_page(s)
+        try:
+            rows, quota = arxiv_steps.account_rows(page)
+        finally:
+            page.close()
+            pw.stop()
+        mine = [r for r in rows if arxiv_steps.norm(spec["title"]) in arxiv_steps.norm(r["text"])]
+        print("account:", ", ".join(r["id"] for r in mine) or "no owned article with this title")
+        if quota:
+            print("account:", quota)
+    if found or args.account:
+        print('set "arxiv_id" in launch.json, then run after-arxiv')
+
+
 def cmd_after_arxiv(args):
+    lay, s = layout(), settings()
+    spec = load_spec(lay, args.launch)
+    aid = arxiv_steps.resolve_id(spec, s, args.arxiv_id)
+    if spec.get("arxiv_id") != aid:
+        print(f'note: launch.json has no arxiv_id {aid}; set it so github and geo use it too')
+    work = work_dir(lay, args.launch)
+    for a in arxiv_steps.outlets_step(dict(spec, arxiv_id=aid), s, aid, work, args.apply):
+        print(a)
+    urls = {}
+    p = lay.read_path("launch-log", launch=args.launch)
+    for l in (p.read_text(encoding="utf-8").splitlines() if p else []):
+        r = json.loads(l)
+        if r.get("status") == "posted" and r.get("url"):
+            urls[r["platform"]] = r["url"]
+    d = arxiv_steps.drafts(spec, aid, urls)
+    out = work / "after_arxiv.md"
+    out.write_text("# After arXiv " + aid + "\n\nNothing here has been sent. Each item goes out only after the author approves it.\n\n"
+                   + "\n\n".join(f"## {k}\n\n{v}" for k, v in d.items()) + "\n", encoding="utf-8", newline="\n")
+    print("drafts:", out)
+    if args.apply:
+        log(lay, args.launch, {"platform": "after-arxiv", "status": "posted", "arxiv_id": aid})
+    else:
+        print("(dry run; pass --apply to edit, commit, push and upload the cards)")
+
+
+def cmd_audit(args):
     lay = layout()
     spec = load_spec(lay, args.launch)
-    for k, v in adapters.after_arxiv(spec, args.arxiv_id).items():
-        print(f"{k}:\n  {v}\n")
+    work = work_dir(lay, args.launch)
+    rep = arxiv_steps.audit(spec)
+    rep["accepted"] = bool(args.accept_flagged and rep["problems"])
+    (work / "audit.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    for c in rep["commands"]:
+        print(f"check {c['code']}: {c['cmd']}")
+    for p in rep["problems"]:
+        print("problem:", p)
+    print("audit:", "clean" if rep["ok"] else ("accepted with problems" if rep["accepted"] else "problems; arxiv-replace stays blocked"))
+    log(lay, args.launch, {"platform": "audit", "status": "clean" if rep["ok"] else "accepted" if rep["accepted"] else "problems",
+                           "problems": len(rep["problems"])})
+
+
+def cmd_arxiv_replace(args):
+    lay, s = layout(), settings()
+    spec = load_spec(lay, args.launch)
+    work = work_dir(lay, args.launch)
+    aid = spec.get("arxiv_id") or sys.exit('set "arxiv_id" in launch.json first')
+    block = arxiv_steps.audit_gate(spec, work)
+    if block:
+        sys.exit(block)
+    pkg, acts = arxiv_steps.build_package(spec, work)
+    for a in acts:
+        print(a)
+    found = arxiv_steps.api_lookup(spec["title"], (s.get("author") or {}).get("name", ""))
+    print(f"replace {aid}" + (f" v{found[1]} with v{found[1] + 1}" if found else ""))
+    comments = (spec.get("arxiv") or {}).get("comments")
+    print("comments:", comments if comments is not None else "(left as they are)")
+    if not args.apply:
+        print("(local dry run; --apply walks the replacement up to Submit Article, --apply --submit also submits)")
+        return
+    pw, page = browser_page(s)
+    try:
+        rows, quota = arxiv_steps.account_rows(page)
+        row = next((r for r in rows if r["id"] == aid and r["replace"]), None)
+        if not row:
+            sys.exit(f"{aid} is not among the account's articles with a Replace link")
+        if quota:
+            print(quota)
+        steps = arxiv_steps.replace(page, row["replace"], pkg, comments, args.submit)
+    except adapters.AdapterError as e:
+        log(lay, args.launch, {"platform": "arxiv-replace", "status": "unclear", "error": str(e)[:300]})
+        sys.exit(f"UNCLEAR, check https://arxiv.org/user/ before rerunning: {e}")
+    finally:
+        pw.stop()
+    for st in steps:
+        print(st)
+    log(lay, args.launch, {"platform": "arxiv-replace", "status": "posted" if args.submit else "previewed", "arxiv_id": aid,
+                           "package_sha256": sha(pkg)})
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("plan", "review", "approve", "post", "geo", "site", "github", "zh-blog", "after-arxiv"):
+    for name in ("plan", "review", "approve", "post", "geo", "site", "github", "zh-blog", "arxiv-id", "after-arxiv", "audit", "arxiv-replace"):
         sp = sub.add_parser(name)
         sp.add_argument("launch")
         if name == "plan":
@@ -436,11 +540,20 @@ def main():
             sp.add_argument("--apply", action="store_true")
         if name == "zh-blog":
             sp.add_argument("--source", default="")
+        if name == "arxiv-id":
+            sp.add_argument("--account", action="store_true", help="also read the owned articles on arxiv.org/user in the logged-in browser")
         if name == "after-arxiv":
-            sp.add_argument("arxiv_id")
+            sp.add_argument("arxiv_id", nargs="?")
+            sp.add_argument("--apply", action="store_true")
+        if name == "audit":
+            sp.add_argument("--accept-flagged", action="store_true")
+        if name == "arxiv-replace":
+            sp.add_argument("--apply", action="store_true", help="walk the replacement in the browser, stopping before Submit Article")
+            sp.add_argument("--submit", action="store_true", help="with --apply, also click Submit Article")
     args = ap.parse_args()
     {"plan": cmd_plan, "review": cmd_review, "approve": cmd_approve, "post": cmd_post, "geo": cmd_geo,
-     "site": cmd_site, "github": cmd_github, "zh-blog": cmd_zh_blog, "after-arxiv": cmd_after_arxiv}[args.cmd](args)
+     "site": cmd_site, "github": cmd_github, "zh-blog": cmd_zh_blog, "arxiv-id": cmd_arxiv_id,
+     "after-arxiv": cmd_after_arxiv, "audit": cmd_audit, "arxiv-replace": cmd_arxiv_replace}[args.cmd](args)
 
 
 if __name__ == "__main__":

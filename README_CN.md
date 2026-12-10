@@ -15,7 +15,7 @@
 
 ## 简介
 
-paper-launch 读论文的 Markdown 源文件，为 X、Reddit、Hacker News、LinkedIn、知乎、掘金、Hugging Face 和小红书分别写好文案，用模型去掉 AI 腔，再用程序核对改写后的数字、公式和链接没有变。它会生成一张不带字的抽象头图，把所有平台的文案和图片排在一个本地网页里给你看。你确认之后，一条命令通过浏览器把帖子发出去，同时更新个人主页和代码仓库，并向搜索引擎提交收录。你已经认可的文本会原样使用，只做检查，不再重新生成。真实的发帖记录只存在你自己的私有伴生仓里。完整流程见 [SKILL.md](skills/paper-launch/SKILL.md)。
+paper-launch 读论文的 Markdown 源文件，为 X、Reddit、Hacker News、LinkedIn、知乎、掘金、Hugging Face 和小红书分别写好文案，用模型去掉 AI 腔，再用程序核对改写后的数字、公式和链接没有变。它会生成一张不带字的抽象头图，把所有平台的文案和图片排在一个本地网页里给你看。你确认之后，一条命令通过浏览器把帖子发出去，同时更新个人主页和代码仓库，并向搜索引擎提交收录。arXiv 公开之后，它把论文编号写进代码仓库、模型和数据集卡片以及主页，起草后续的外联文字；要更新 arXiv 版本，必须先通过一遍数字核对。你已经认可的文本会原样使用，只做检查，不再重新生成。真实的发帖记录只存在你自己的私有伴生仓里。完整流程见 [SKILL.md](skills/paper-launch/SKILL.md)。
 
 ## 用法
 
@@ -29,6 +29,10 @@ python $S site    my-paper --apply  # 主页 News、文章、论文列表，然�
 python $S github  my-paper --apply  # 仓库简介、话题、精简 README、CITATION.cff、llms.txt、Release
 python $S geo     my-paper          # 检查 Scholar 标签，推送 IndexNow，在 Search Console 请求收录
 python $S zh-blog my-paper          # 中文博客：分段翻译、逐段核对、压缩成知乎和掘金用的版本
+python $S arxiv-id my-paper         # arXiv 公开后找到论文编号
+python $S after-arxiv my-paper --apply  # 代码仓徽章、BibTeX、CITATION.cff，HF 卡片标签，主页链接；外联草稿
+python $S audit   my-paper          # 数字对结果、交叉引用、计数、派生文件里的数字
+python $S arxiv-replace my-paper --apply  # 重建、打包、上传 arXiv 新版本，停在 Submit Article 之前
 ```
 
 每次发布对应私有伴生仓里的一个 `launch.json`（见 [DATA.md](DATA.md)），字段说明和各平台的规矩写在 [SKILL.md](skills/paper-launch/SKILL.md)。

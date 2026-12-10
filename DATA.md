@@ -19,7 +19,7 @@ repository never holds a launch file, and there is no fallback to it.
   layout addresses; a write that cannot reach the companion raises.
 - **Exactly once.** `log.jsonl` is append-only. A platform logged as `posted` is never posted again
   for that launch; `unclear` means check the platform by hand before rerunning.
-- **Local files** (banners, review page, Zhihu import files, the Chinese translation and blog) live outside both repositories under
+- **Local files** (banners, review page, Zhihu import files, the Chinese translation and blog, `audit.json`, the arXiv source zip and `after_arxiv.md`) live outside both repositories under
   the skill's local folder and are rebuilt by `review`.
 
 ## Retention

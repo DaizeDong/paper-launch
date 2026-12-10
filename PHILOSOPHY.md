@@ -31,3 +31,7 @@ Readers act on the first post they see; links in a later reply are rarely opened
 ### An Owner-Approved Text Is Used Verbatim, Never Regenerated
 
 Once the author has approved a text, a new generation can only change what was already accepted, and the author would have to review it again. Approved texts are copied as they are and only checked. Rejected alternative: Regenerating every run for consistency, which silently replaces wording the author chose.
+
+### No New arXiv Version Before a Clean Number Audit
+
+Every arXiv version stays public forever, so a wrong count or a stale number in a replacement cannot be taken back. The audit fingerprints the files it checked, and the replacement refuses to start when any of them changed since. Rejected alternative: Rebuilding and uploading as soon as the text is edited, and auditing afterwards.

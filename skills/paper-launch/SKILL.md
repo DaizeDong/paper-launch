@@ -23,6 +23,7 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
 3. Follow each platform's own form instead of one template.
 4. Links go in the main post, never only at the end or in a reply.
 5. An owner-approved text is used verbatim, never regenerated; the review page marks it approved, verbatim.
+6. No new arXiv version leaves before a clean number audit of the current sources, and the browser walk stops before Submit Article unless `--submit` is given.
 
 ## Inputs
 
@@ -38,6 +39,10 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
 | `readme` | Optional README content (authors, affiliations, teaser, intro, four bullets, news, install, quickstart, predictors, measure, bibtex, license; `write: true` to replace the README) |
 | `blog_source`, `blog_strip`, `zh_question`, `zh_blog_figures`, `zhihu_article` | Optional Chinese blog inputs: the English blog Markdown, extra line patterns to drop from it first (draft and status notes are always dropped), the question title, the figures to keep, and an existing Zhihu article to update |
+| `arxiv_id` | The announced arXiv ID; README badges, CITATION.cff, llms.txt, geo and the after-arXiv steps use it |
+| `audit` | `commands` (`[{"cmd", "cwd"}]` that check numbers against the results data and exit non-zero on a mismatch), `counts` (noun phrase to the count every mention must state, such as `{"MoE models": 16}`), `outputs` (derived files whose numbers must all appear in the paper), `sources` (more files the audit covers, such as the paper's own source) |
+| `arxiv` | `build` (commands that rebuild the report), `source_dir` (TeX folder to zip; the compiled PDF and build products stay out) or `package` (a ready zip), `pdf`, `fresh_after` (files the package must be newer than), `comments` (the new Comments field; unset keeps the old one) |
+| `site_publication.arxiv_lines`, `site_arxiv_files`, `awesome_lists` | Lines with `{id}`/`{url}` added under the publications entry's title line; more site files that must link arXiv; `[{"repo", "section"}]` lists to draft PRs for |
 | `zh_blog_file`, `copy_files` | Owner-approved texts kept under `approved/` in the launch folder: the Chinese blog, and per platform a JSON object of copy fields or Markdown whose `# ` line is the title (X posts split by `---` lines). They are used verbatim and only checked |
 
 ## Steps
@@ -55,7 +60,10 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, a README in the short shape (checked, or generated from `readme`), CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |
 | 5b | `zh-blog` | With `zh_blog_file` set, copies that approved blog verbatim and runs only the checks. Otherwise drops draft and status lines, translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` without its leading H1, under the title `/zh_blog/title_prefix` plus `zh_question` (or the platform copy's own title when `zh_question` is unset) |
 | 6 | `geo` | Checks the Google Scholar `citation_*` tags, pings IndexNow, requests indexing and resubmits the sitemap in Search Console |
-| 7 | `after-arxiv <id>` | Drafts the HF Daily Papers submission, awesome-list line and PR title, and the follow-up reply |
+| 7 | `arxiv-id` (`--account`) | Finds the ID by title and author through the arXiv API, or among the articles the logged-in account owns on arxiv.org/user, with the month's submission quota; set it as `arxiv_id` |
+| 8 | `after-arxiv [<id>]` (`--apply` to write) | Puts the arXiv badge first on the code README's one-line flat badge row, adds the ID to its BibTeX and CITATION.cff (DOI and identifiers), adds the `arxiv:<id>` tag, badge and BibTeX ID to the Hugging Face model and dataset cards (`HF_TOKEN` in the environment), appends the arXiv link to the site's news item and `arxiv_lines` to the publications entry, then pushes. The paper source, the site post and `site_arxiv_files` are the author's text: they are only checked and reported. Writes `after_arxiv.md` with drafts that nothing sends: HF Daily Papers submission and authorship claim, alphaXiv claim, arXiv's Link code & data, awesome-list PRs, X and Reddit follow-up replies |
+| 9 | `audit` (`--accept-flagged`) | Runs the `audit.commands`, then checks Figure, Table, Section and Appendix references against what the paper defines, every declared count in the paper and outputs (digits and number words), and every number in the outputs against the paper; writes `audit.json` with a fingerprint of all audited files |
+| 10 | `arxiv-replace` (`--apply`, `--submit`) | Refuses unless the audit is clean (or accepted) for the current files; runs `arxiv.build`, zips the source and reports empty TeX files; without flags stops there. `--apply` opens the article's Replace link from arxiv.org/user, deletes the old files, uploads the zip, sets the comments and walks the steps to the preview, stopping before Submit Article; `--submit` also clicks it. An unknown page stops the walk with its URL; an unsubmitted replacement stays under Article Submissions on the user page, where it can be deleted or finished by hand |
 
 ## Platform Rules the Adapters Encode
 
@@ -76,6 +84,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
   bullets, News, Installation, Quickstart, optional Trained Predictors and Measure a New Model,
   Citation, License, at most one table); detail tables go to a reproduction guide in the code repository's docs folder.
 - **Hugging Face:** Articles need a paid plan; the adapter writes a Post of at most 2,000 characters and stops when the account is over its post quota.
+- **arXiv:** replacement goes through the user page's Replace link only; the walker clicks the named step buttons (Check Files, Accept and Continue, Confirm, Continue) and never ticks a policy box for the author. Comments must carry over what still holds from the old version (pages, figures, tables, links).
 - **Xiaohongshu:** no adapter; the review page holds the copy and images to post by hand.
 
 LinkedIn counts as posted only once the composer has closed.

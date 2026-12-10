@@ -381,10 +381,10 @@ def indexnow(site, urls):
         return r.status
 
 
-def citation_check(url):
-    """Missing Google Scholar tags on the paper page."""
+def citation_check(url, arxiv_id=None):
+    """Missing Google Scholar tags on the paper page; with an arXiv ID, citation_arxiv_id too."""
     html = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read().decode("utf-8", "ignore")
-    need = ["citation_title", "citation_author", "citation_publication_date", "citation_pdf_url"]
+    need = ["citation_title", "citation_author", "citation_publication_date", "citation_pdf_url"] + (["citation_arxiv_id"] if arxiv_id else [])
     return [n for n in need if f'name="{n}"' not in html]
 
 
@@ -420,15 +420,3 @@ def search_console(page, site_url, page_url):
         page.keyboard.press("Enter")
         wait(6)
     return result
-
-
-def after_arxiv(spec, arxiv_id):
-    """Text drafts for the steps that need an arXiv ID; nothing is submitted."""
-    title = spec["title"]
-    code = spec.get("links", {}).get("code", "")
-    return {
-        "hf_daily_papers": f"Submit https://arxiv.org/abs/{arxiv_id} at https://huggingface.co/papers/submit, then link the paper from the model and dataset cards.",
-        "awesome_list_line": f"[{title}](https://arxiv.org/abs/{arxiv_id})" + (f" [[code]]({code})" if code else ""),
-        "awesome_list_pr_title": f'Add "{title}"',
-        "reply_under_first_post": f"The full report is now on arXiv: https://arxiv.org/abs/{arxiv_id}",
-    }

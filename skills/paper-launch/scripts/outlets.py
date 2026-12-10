@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import subprocess
+import urllib.parse
 from pathlib import Path
 
 
@@ -92,28 +93,26 @@ SECTIONS = ["Introduction", "News", "Installation", "Quickstart", "Citation", "L
 MAX_LINES = 130
 
 
-def badge(label, message, color, url, logo=None):
-    q = lambda s: s.replace("-", "--").replace("_", "__").replace(" ", "%20")
-    extra = f"&logo={logo}&logoColor=white" if logo else ""
-    return f"[![{label}](https://img.shields.io/badge/{q(label)}-{q(message)}-{color}?style=for-the-badge{extra})]({url})"
+def badge(label, message, color, url):
+    q = lambda s: urllib.parse.quote(s.replace("-", "--").replace("_", "__"))
+    return f"[![{label}](https://img.shields.io/badge/{q(label)}-{q(message)}-{color}.svg)]({url})"
 
 
 def links_block(spec):
-    """The centered badge lines of the README header."""
+    """The README header's badges: flat, on one line, arXiv first."""
     L = spec["links"]
     rows = []
-    if L.get("paper"):
-        rows.append(badge("Paper", "Blog", "0d6b5d", L["paper"], "readthedocs"))
-    if L.get("pdf"):
-        rows.append(badge("Paper", "PDF", "b31b1b", L["pdf"], "adobeacrobatreader"))
     if spec.get("arxiv_id"):
-        rows.append(badge("arXiv", spec["arxiv_id"], "b31b1b", f"https://arxiv.org/abs/{spec['arxiv_id']}", "arxiv"))
-    else:
-        rows.append("<!-- ARXIV: add link and badge when the ID is announced -->")
+        rows.append(badge("arXiv", spec["arxiv_id"], "b31b1b", f"https://arxiv.org/abs/{spec['arxiv_id']}"))
+    if L.get("paper"):
+        rows.append(badge("Paper", "Blog", "0d6b5d", L["paper"]))
+    if L.get("pdf"):
+        rows.append(badge("Paper", "PDF", "b31b1b", L["pdf"]))
     for key, label in (("model", "🤗 Model"), ("data", "🤗 Dataset")):
         if L.get(key):
             rows.append(badge(label, L[key].rstrip("/").rsplit("/", 1)[-1], "yellow", L[key]))
-    return "\n".join(rows)
+    line = " ".join(rows)
+    return line if spec.get("arxiv_id") else line + "\n<!-- ARXIV: run after-arxiv when the ID is announced -->"
 
 
 def readme(spec):
@@ -174,12 +173,18 @@ def citation_cff(spec):
         lines.append(f"url: {spec['links']['paper']}")
     if spec["links"].get("code"):
         lines.append(f"repository-code: {spec['links']['code']}")
+    if spec.get("arxiv_id"):
+        a = spec["arxiv_id"]
+        lines += [f"doi: 10.48550/arXiv.{a}", "identifiers:", "  - type: url", f'    value: "https://arxiv.org/abs/{a}"',
+                  "    description: arXiv abstract page", "  - type: doi", f"    value: 10.48550/arXiv.{a}", "    description: arXiv DOI"]
     return "\n".join(lines) + "\n"
 
 
 def llms_txt(spec):
     L = spec["links"]
     out = [f"# {spec['title']}", "", f"> {spec.get('summary', '').strip()}", ""]
+    if spec.get("arxiv_id"):
+        out.append(f"- [arxiv](https://arxiv.org/abs/{spec['arxiv_id']})")
     out += [f"- [{k}]({v})" for k, v in L.items() if v]
     return "\n".join(out) + "\n"
 

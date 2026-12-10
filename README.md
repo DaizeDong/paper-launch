@@ -15,7 +15,7 @@ Launch a research paper on every platform from one reviewed page.
 
 ## What It Is
 
-paper-launch reads a paper's Markdown source and writes copy for X, Reddit, Hacker News, LinkedIn, Zhihu, Juejin, Hugging Face and Xiaohongshu, removes the AI tone with a model and checks in code that every number, formula and link survived. It renders a text-free abstract banner and lays every platform's copy and images out on one local review page. After you approve, one command posts through your own logged-in browser, updates your site and code repository, and asks search engines to index the paper page. Texts you have already approved are used verbatim and only checked. Real launch records live only in your private companion repository. The full procedure is in [SKILL.md](skills/paper-launch/SKILL.md).
+paper-launch reads a paper's Markdown source and writes copy for X, Reddit, Hacker News, LinkedIn, Zhihu, Juejin, Hugging Face and Xiaohongshu, removes the AI tone with a model and checks in code that every number, formula and link survived. It renders a text-free abstract banner and lays every platform's copy and images out on one local review page. After you approve, one command posts through your own logged-in browser, updates your site and code repository, and asks search engines to index the paper page. Once arXiv announces the paper, it writes the ID into the code repository, model and dataset cards and site, drafts the follow-ups, and uploads a new version only after a clean number audit. Texts you have already approved are used verbatim and only checked. Real launch records live only in your private companion repository. The full procedure is in [SKILL.md](skills/paper-launch/SKILL.md).
 
 ## Use
 
@@ -29,6 +29,10 @@ python $S site    my-paper --apply  # home news item, post, publications entry, 
 python $S github  my-paper --apply  # repository About, topics, short README, CITATION.cff, llms.txt, release
 python $S geo     my-paper          # Scholar tags, IndexNow, Search Console
 python $S zh-blog my-paper          # Chinese blog for Zhihu and Juejin: translate, check, condense
+python $S arxiv-id my-paper         # find the arXiv ID once it is announced
+python $S after-arxiv my-paper --apply  # arXiv badge, BibTeX, CITATION.cff, HF card tags, site links; outreach drafts
+python $S audit   my-paper          # numbers against results, cross-references, counts, numbers in derived files
+python $S arxiv-replace my-paper --apply  # rebuild, zip, upload a new arXiv version; stops before Submit Article
 ```
 
 Each launch is a `launch.json` in the private companion ([DATA.md](DATA.md)); its fields and the

@@ -1,12 +1,13 @@
 # Architecture
 
-One CLI, `skills/paper-launch/scripts/paper_launch.py`, drives four modules:
+One CLI, `skills/paper-launch/scripts/paper_launch.py`, drives five modules:
 
 | Module | Job |
 |---|---|
 | `copywriter.py` | Loads owner-approved texts verbatim, drops draft and status lines, translates and condenses the English blog into the Chinese blog with the same fidelity checks, and writes per-platform copy from the paper source through the configured rewriter, de-AIs each text field, and rejects any rewrite that adds a number, drops a link or changes a formula or figure placeholder. `rules_check` enforces platform rules (links in the first X post, a tag at the end of a Reddit title, title lengths) on the final copy. |
-| `adapters.py` | Posts approved copy through the author's logged-in Chrome over the DevTools protocol, one function per platform, and holds the search-indexing calls (Scholar tag check, IndexNow, Search Console) and the after-arXiv drafts. |
+| `adapters.py` | Posts approved copy through the author's logged-in Chrome over the DevTools protocol, one function per platform, and holds the search-indexing calls (Scholar tag check, IndexNow, Search Console). |
 | `outlets.py` | The author's own outlets: the personal site (news item, post, publications entry, push) and the code repository (About, topics, a README in one short shape, CITATION.cff, llms.txt, release). Dry run unless `--apply`. |
+| `arxiv_steps.py` | Everything after an arXiv ID: finding it (API or the account page), writing it into the code README, BibTeX, CITATION.cff, Hugging Face cards and site, the number audit (result checks, cross-references, declared counts, numbers in derived files), packaging and walking the arXiv replacement, and the outreach drafts. |
 | `paper_launch.py` | Commands, banner rendering (headless Chromium, text-free SVG), the review page, approval by content hash, and the append-only launch log. |
 
 ## Flow
@@ -22,7 +23,8 @@ post ──▶ X · Reddit · HN · HF · Juejin · Zhihu · LinkedIn   (log.jso
 site / github (--apply) ──▶ personal site · code repository
 geo ──▶ Scholar tags · IndexNow · Search Console
 zh-blog ──▶ translation.md → blog.md (local) ──▶ Zhihu and Juejin posts
-after-arxiv ──▶ drafts for HF Daily Papers and list PRs
+arxiv-id ──▶ after-arxiv ──▶ code README · CITATION.cff · HF cards · site (--apply); after_arxiv.md drafts
+audit ──▶ audit.json ──gate──▶ arxiv-replace ──▶ build · zip · Replace walk (stops before Submit Article)
 ```
 
 ## Boundaries

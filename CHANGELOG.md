@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.1] - 2026-12-10
+
+- `arxiv-replace` resumes an unfinished replacement listed under Article Submissions instead of starting a second one (each start costs a monthly submission), and goes back to Add Files so the new package replaces what is there.
+- New `--agree`: the author's statement that ticks the Start page's contact certification and the Submission Agreement (accepted in its modal); without it the walk stops on that page and names the boxes instead of clicking Continue until it gives up.
+- The Process page's Continue link is followed; a button that fails to advance the same page twice stops the walk with the page's error text.
+- At the preview the walk downloads the compiled PDF to `arxiv_preview.pdf` and prints its page count; arXiv shows the final button (now labelled Submit) only after that view.
+- `--submit` confirms the submission's status on the user page; the old text check matched the preview page's own "Unsubmitted" wording.
+- The source zip leaves out empty TeX files that nothing inputs.
+
 ## [0.3.0] - 2026-12-09
 
 - `arxiv-id`: finds the arXiv ID by title and author through the arXiv API, or with `--account` among the articles the logged-in account owns on arxiv.org/user, with the month's submission quota.

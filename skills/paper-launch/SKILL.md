@@ -23,7 +23,7 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
 3. Follow each platform's own form instead of one template.
 4. Links go in the main post, never only at the end or in a reply.
 5. An owner-approved text is used verbatim, never regenerated; the review page marks it approved, verbatim.
-6. No new arXiv version leaves before a clean number audit of the current sources, and the browser walk stops before Submit Article unless `--submit` is given.
+6. No new arXiv version leaves before a clean number audit of the current sources, and the browser walk stops before the final Submit unless `--submit` is given.
 
 ## Inputs
 
@@ -63,7 +63,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | 7 | `arxiv-id` (`--account`) | Finds the ID by title and author through the arXiv API, or among the articles the logged-in account owns on arxiv.org/user, with the month's submission quota; set it as `arxiv_id` |
 | 8 | `after-arxiv [<id>]` (`--apply` to write) | Puts the arXiv badge first on the code README's one-line flat badge row, adds the ID to its BibTeX and CITATION.cff (DOI and identifiers), adds the `arxiv:<id>` tag, badge and BibTeX ID to the Hugging Face model and dataset cards (`HF_TOKEN` in the environment), appends the arXiv link to the site's news item and `arxiv_lines` to the publications entry, then pushes. The paper source, the site post and `site_arxiv_files` are the author's text: they are only checked and reported. Writes `after_arxiv.md` with drafts that nothing sends: HF Daily Papers submission and authorship claim, alphaXiv claim, arXiv's Link code & data, awesome-list PRs, X and Reddit follow-up replies |
 | 9 | `audit` (`--accept-flagged`) | Runs the `audit.commands`, then checks Figure, Table, Section and Appendix references against what the paper defines, every declared count in the paper and outputs (digits and number words), and every number in the outputs against the paper; writes `audit.json` with a fingerprint of all audited files |
-| 10 | `arxiv-replace` (`--apply`, `--submit`) | Refuses unless the audit is clean (or accepted) for the current files; runs `arxiv.build`, zips the source and reports empty TeX files; without flags stops there. `--apply` opens the article's Replace link from arxiv.org/user, deletes the old files, uploads the zip, sets the comments and walks the steps to the preview, stopping before Submit Article; `--submit` also clicks it. An unknown page stops the walk with its URL; an unsubmitted replacement stays under Article Submissions on the user page, where it can be deleted or finished by hand |
+| 10 | `arxiv-replace` (`--apply`, `--agree`, `--submit`) | Refuses unless the audit is clean (or accepted) for the current files; runs `arxiv.build`, zips the source (leaving out empty TeX files nothing inputs) and reports empty TeX files still in use; without flags stops there. `--apply` resumes an unfinished replacement of the article listed under Article Submissions, or opens its Replace link, goes back to Add Files, deletes the old files, uploads the zip, sets the comments and walks the steps to the preview; there it downloads the compiled PDF (`arxiv_preview.pdf` in the work folder, page count printed), which is what makes arXiv show the final Submit button, and stops. `--agree` is the author's statement that ticks the Start page's contact certification and Submission Agreement; without it the walk stops on that page and names the boxes. `--submit` also clicks Submit and confirms the submission's status on the user page. An unknown page, or a button that does not advance the same page twice, stops the walk with its URL |
 
 ## Platform Rules the Adapters Encode
 
@@ -84,7 +84,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
   bullets, News, Installation, Quickstart, optional Trained Predictors and Measure a New Model,
   Citation, License, at most one table); detail tables go to a reproduction guide in the code repository's docs folder.
 - **Hugging Face:** Articles need a paid plan; the adapter writes a Post of at most 2,000 characters and stops when the account is over its post quota.
-- **arXiv:** replacement goes through the user page's Replace link only; the walker clicks the named step buttons (Check Files, Accept and Continue, Confirm, Continue) and never ticks a policy box for the author. Comments must carry over what still holds from the old version (pages, figures, tables, links).
+- **arXiv:** replacement goes through the user page's Replace link (or the unfinished replacement's resume link) only; the walker clicks the named step buttons (Check Files, Accept and Continue, Confirm, Continue, and the Process page's Continue link) and ticks the certification and agreement boxes only with `--agree`. Each Replace start costs one of the month's submissions, so an unfinished one is always resumed. Comments must carry over what still holds from the old version (pages, figures, tables, links).
 - **Xiaohongshu:** no adapter; the review page holds the copy and images to post by hand.
 
 LinkedIn counts as posted only once the composer has closed.

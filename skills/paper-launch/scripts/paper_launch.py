@@ -12,7 +12,7 @@
     python paper_launch.py arxiv-id <launch> [--account]   find the arXiv ID (public API, or the logged-in account page)
     python paper_launch.py after-arxiv <launch> [<arxiv-id>] [--apply]  arXiv into code repo, HF cards, site; outreach drafts
     python paper_launch.py audit   <launch> [--accept-flagged]  result checks, cross-refs, counts, numbers in outputs
-    python paper_launch.py arxiv-replace <launch> [--apply [--submit]]  build and upload a new arXiv version
+    python paper_launch.py arxiv-replace <launch> [--apply [--agree] [--submit]]  build and upload a new arXiv version
 
 <launch> names a folder under the companion's launches/ holding launch.json (see SKILL.md).
 """
@@ -509,7 +509,9 @@ def cmd_arxiv_replace(args):
             sys.exit(f"{aid} is not among the account's articles with a Replace link")
         if quota:
             print(quota)
-        steps = arxiv_steps.replace(page, row["replace"], pkg, comments, args.submit)
+        if row.get("resume"):
+            print("resuming the unfinished replacement", row["resume"])
+        steps = arxiv_steps.replace(page, row.get("resume") or row["replace"], pkg, comments, args.submit, args.agree, work)
     except adapters.AdapterError as e:
         log(lay, args.launch, {"platform": "arxiv-replace", "status": "unclear", "error": str(e)[:300]})
         sys.exit(f"UNCLEAR, check https://arxiv.org/user/ before rerunning: {e}")
@@ -550,6 +552,7 @@ def main():
         if name == "arxiv-replace":
             sp.add_argument("--apply", action="store_true", help="walk the replacement in the browser, stopping before Submit Article")
             sp.add_argument("--submit", action="store_true", help="with --apply, also click Submit Article")
+            sp.add_argument("--agree", action="store_true", help="the author certifies the contact information and accepts arXiv's Submission Agreement; the walker ticks those two boxes")
     args = ap.parse_args()
     {"plan": cmd_plan, "review": cmd_review, "approve": cmd_approve, "post": cmd_post, "geo": cmd_geo,
      "site": cmd_site, "github": cmd_github, "zh-blog": cmd_zh_blog, "arxiv-id": cmd_arxiv_id,

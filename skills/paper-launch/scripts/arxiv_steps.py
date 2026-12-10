@@ -59,6 +59,14 @@ def account_rows(page):
         return {id: a.innerText.trim(), text: tr.innerText.replace(/\\s+/g, ' ').trim(), replace: rep ? rep.href : null};
     }).filter(Boolean)""")
     quota = re.search(r"You have (\d+) submissions? remaining[^.]*", page.inner_text("body"))
+    # an unfinished replacement is resumed, never started twice (a second start costs a quota slot)
+    pending = page.evaluate("""() => [...document.querySelectorAll('tr')].map(tr => {
+        const m = tr.innerText.match(/Replacement of (\\d{4}\\.\\d{4,5})/);
+        const res = [...tr.querySelectorAll('a')].find(x => /\\/resume$/.test(x.getAttribute('href') || ''));
+        return m && res ? {id: m[1], resume: res.href} : null;
+    }).filter(Boolean)""")
+    for r in rows:
+        r["resume"] = next((x["resume"] for x in pending if x["id"] == r["id"]), None)
     return rows, (quota.group(0) if quota else None)
 
 
@@ -378,15 +386,27 @@ def audit_gate(spec, work):
 SOURCE_EXT = {".tex", ".bib", ".bbl", ".sty", ".cls", ".bst", ".pdf", ".png", ".jpg", ".jpeg", ".eps", ".ps"}
 
 
+def tex_inputs(src):
+    """Names that the folder's .tex files \\input or \\include, without the .tex suffix."""
+    used = set()
+    for f in Path(src).rglob("*.tex"):
+        for m in re.finditer(r"(?m)^[^%\n]*?\\(?:input|include)\{([^}]+)\}", f.read_text(encoding="utf-8", errors="replace")):
+            used.add(re.sub(r"\.tex$", "", m.group(1).strip()))
+    return used
+
+
 def zip_source(src, dst, exclude=()):
-    """Zip the TeX source folder for arXiv: source and figure files only, never build products."""
+    """Zip the TeX source folder for arXiv: source and figure files only, never build products,
+    and no empty .tex file that nothing inputs (a stale part the build left behind)."""
     src = Path(src)
-    names = []
+    names, used = [], tex_inputs(src)
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(src.rglob("*")):
             rel = f.relative_to(src).as_posix()
             compiled = f.suffix.lower() == ".pdf" and f.with_suffix(".tex").exists()  # the build's own PDF
-            if (not f.is_file() or f.suffix.lower() not in SOURCE_EXT or compiled
+            unused_empty = (f.suffix.lower() == ".tex" and f.is_file() and rel[:-4] not in used
+                            and not f.read_text(encoding="utf-8", errors="replace").strip())
+            if (not f.is_file() or f.suffix.lower() not in SOURCE_EXT or compiled or unused_empty
                     or any(re.search(x, rel) for x in exclude)):
                 continue
             z.write(f, rel)
@@ -431,7 +451,9 @@ def build_package(spec, work):
 
 def visible(page, pattern):
     """The first visible button whose whole label matches pattern."""
-    cands = page.locator("button, input[type=submit], input[type=button], a[role=button]")
+    # arXiv's Process page continues through a link styled as a button; the step bar's links
+    # (rbutton, rsbutton) share the step names and are never candidates
+    cands = page.locator("button, input[type=submit], input[type=button], a[role=button], a.sub-process-button")
     for i in range(cands.count()):
         el = cands.nth(i)
         try:
@@ -445,23 +467,79 @@ def visible(page, pattern):
     return None
 
 
-def replace(page, replace_url, pkg, comments, submit):
-    """Walk arXiv's replacement steps with the new source; stop before Submit Article unless submit."""
+AGREEMENT_BOXES = ("userinfo", "agree_terms_conditions")  # certify contact information; accept the Submission Agreement
+
+
+def pdf_pages(path):
+    try:
+        from pypdf import PdfReader
+        return len(PdfReader(str(path)).pages)
+    except Exception:
+        return "?"
+
+
+def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir="."):
+    """Walk arXiv's replacement steps with the new source; stop before Submit Article unless submit.
+    The Start page's certification and agreement boxes are ticked only with agree (the author's own
+    statement); otherwise the walk stops there and names them. arXiv shows Submit Article only after
+    the compiled PDF is viewed, so the walk downloads it to preview_dir and reports its page count."""
     page.on("dialog", lambda d: d.accept())
     page.goto(replace_url)
     wait(4)
-    uploaded, steps = False, []
+    uploaded, steps, seen, preview = False, [], {}, None
     for _ in range(20):
         body = page.inner_text("body")
-        final = visible(page, r"Submit Article")
+        unticked = [n for n in AGREEMENT_BOXES
+                    if page.locator(f"input[type=checkbox][name={n}]").count()
+                    and not page.locator(f"input[type=checkbox][name={n}]").first.is_checked()]
+        if unticked and not agree:
+            raise AdapterError(f"the Start page at {page.url} needs the author's certification and agreement "
+                               f"({', '.join(unticked)}); rerun with --agree to state them, or tick them by hand")
+        for n in unticked:
+            box = page.locator(f"input[type=checkbox][name={n}]").first
+            box.click()  # the agreement box opens the agreement in a modal that must be scrolled and accepted
+            wait(2)
+            if not box.is_checked():
+                page.evaluate("() => document.querySelectorAll('.modal__content, [role=dialog]').forEach(e => e.scrollTop = e.scrollHeight)")
+                wait(1)
+                acc = visible(page, r"Accept and return to Submission|Accept|I Agree")
+                if acc:
+                    acc.click()
+                    wait(2)
+            if not box.is_checked():
+                raise AdapterError(f"could not tick {n} at {page.url}; tick it by hand")
+            steps.append(f"ticked {n} (--agree)")
+        add_files = page.locator('a.rbutton[href$="/addfiles"]')
+        if not uploaded and not page.locator("input[type=file]").count() and add_files.count():
+            # a resumed submission opens at its last step; go back so this package replaces what is there
+            page.goto(add_files.first.get_attribute("href"))
+            wait(4)
+            steps.append("back to Add Files")
+            continue
+        view = page.locator('a[href$="/view"]')
+        if uploaded and preview is None and "/preview" in page.url and view.count():
+            r = page.context.request.get(urllib.parse.urljoin(page.url, view.first.get_attribute("href")))
+            preview = Path(preview_dir) / "arxiv_preview.pdf"
+            preview.write_bytes(r.body())
+            steps.append(f"viewed the compiled PDF: {preview}, {pdf_pages(preview)} pages")
+            page.reload()  # arXiv records the view and shows the submit button after a reload
+            wait(4)
+            continue
+        final = visible(page, r"Submit( Article)?") if "/preview" in page.url else None  # the label is now "Submit"
         if final and uploaded:
             if not submit:
                 return steps + [f"stopped before Submit Article at {page.url}; check the preview there"]
+            sub = re.search(r"/submit/(\d+)/", page.url)
             final.click()
             wait(6)
-            if not re.search(r"submitted|thank you|scheduled", page.inner_text("body"), re.I):
-                raise AdapterError(f"no confirmation after Submit Article at {page.url}; check the user page")
-            return steps + ["submitted"]
+            # the preview page itself says "Unsubmitted articles are retained", so the proof is the user page row
+            page.goto("https://arxiv.org/user/")
+            wait(3)
+            row = page.evaluate("n => [...document.querySelectorAll('tr')].map(tr => tr.innerText).find(t => t.includes('submit/' + n)) || ''",
+                                sub.group(1) if sub else "")
+            if not sub or not re.search(r"\bsubmitted\b", row, re.I):
+                raise AdapterError(f"Submit clicked but the user page does not list submit/{sub.group(1) if sub else '?'} as submitted; check it")
+            return steps + [f"submitted as submit/{sub.group(1)}"]
         fin = page.locator("input[type=file]")
         if not uploaded and fin.count():
             delete_all = visible(page, r"Delete All")
@@ -489,6 +567,11 @@ def replace(page, replace_url, pkg, comments, submit):
             if b:
                 if pat == "Replace" and uploaded:
                     continue
+                key = (page.url.split("?")[0], pat)
+                seen[key] = seen.get(key, 0) + 1
+                if seen[key] > 2:  # the same button on the same page again: the page refuses to advance
+                    err = re.findall(r"[^.\n]*(?:must|required|error|invalid)[^.\n]*", body, re.I)
+                    raise AdapterError(f"{pat} does not advance at {page.url}: " + " | ".join(e.strip() for e in err[:3]))
                 b.click()
                 wait(6)
                 steps.append(pat)

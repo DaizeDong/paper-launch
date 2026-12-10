@@ -32,7 +32,7 @@ python $S zh-blog my-paper          # 中文博客：分段翻译、逐段核对
 python $S arxiv-id my-paper         # arXiv 公开后找到论文编号
 python $S after-arxiv my-paper --apply  # 代码仓徽章、BibTeX、CITATION.cff，HF 卡片标签，主页链接；外联草稿
 python $S audit   my-paper          # 数字对结果、交叉引用、计数、派生文件里的数字
-python $S arxiv-replace my-paper --apply  # 重建、打包、上传 arXiv 新版本，停在 Submit Article 之前
+python $S arxiv-replace my-paper --apply --agree  # 重建、打包、上传 arXiv 新版本，停在预览页
 ```
 
 每次发布对应私有伴生仓里的一个 `launch.json`（见 [DATA.md](DATA.md)），字段说明和各平台的规矩写在 [SKILL.md](skills/paper-launch/SKILL.md)。

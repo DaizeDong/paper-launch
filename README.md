@@ -32,7 +32,7 @@ python $S zh-blog my-paper          # Chinese blog for Zhihu and Juejin: transla
 python $S arxiv-id my-paper         # find the arXiv ID once it is announced
 python $S after-arxiv my-paper --apply  # arXiv badge, BibTeX, CITATION.cff, HF card tags, site links; outreach drafts
 python $S audit   my-paper          # numbers against results, cross-references, counts, numbers in derived files
-python $S arxiv-replace my-paper --apply  # rebuild, zip, upload a new arXiv version; stops before Submit Article
+python $S arxiv-replace my-paper --apply --agree  # rebuild, zip, upload a new arXiv version; stops at the preview
 ```
 
 Each launch is a `launch.json` in the private companion ([DATA.md](DATA.md)); its fields and the

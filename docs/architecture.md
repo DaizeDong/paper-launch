@@ -24,7 +24,7 @@ site / github (--apply) ──▶ personal site · code repository
 geo ──▶ Scholar tags · IndexNow · Search Console
 zh-blog ──▶ translation.md → blog.md (local) ──▶ Zhihu and Juejin posts
 arxiv-id ──▶ after-arxiv ──▶ code README · CITATION.cff · HF cards · site (--apply); after_arxiv.md drafts
-audit ──▶ audit.json ──gate──▶ arxiv-replace ──▶ build · zip · Replace walk (stops before Submit Article)
+audit ──▶ audit.json ──gate──▶ arxiv-replace ──▶ build · zip · Replace or resume walk (stops at the preview)
 ```
 
 ## Boundaries

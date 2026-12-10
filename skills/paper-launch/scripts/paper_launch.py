@@ -498,6 +498,13 @@ def cmd_arxiv_replace(args):
     print(f"replace {aid}" + (f" v{found[1]} with v{found[1] + 1}" if found else ""))
     comments = (spec.get("arxiv") or {}).get("comments")
     print("comments:", comments if comments is not None else "(left as they are)")
+    ax = spec.get("arxiv") or {}
+    abstract = ax.get("abstract")
+    if ax.get("abstract_from_paper"):
+        abstract = arxiv_steps.paper_abstract(Path(spec["paper"]).read_text(encoding="utf-8"))
+        if not abstract:
+            sys.exit("abstract_from_paper is set but the paper has no Abstract heading or bold Abstract line")
+    print("abstract:", abstract if abstract is not None else "(left as it is)")
     if not args.apply:
         print("(local dry run; --apply walks the replacement up to Submit Article, --apply --submit also submits)")
         return
@@ -511,7 +518,8 @@ def cmd_arxiv_replace(args):
             print(quota)
         if row.get("resume"):
             print("resuming the unfinished replacement", row["resume"])
-        steps = arxiv_steps.replace(page, row.get("resume") or row["replace"], pkg, comments, args.submit, args.agree, work)
+        steps = arxiv_steps.replace(page, row.get("resume") or row["replace"], pkg, comments, args.submit, args.agree, work,
+                                    abstract)
     except adapters.AdapterError as e:
         log(lay, args.launch, {"platform": "arxiv-replace", "status": "unclear", "error": str(e)[:300]})
         sys.exit(f"UNCLEAR, check https://arxiv.org/user/ before rerunning: {e}")

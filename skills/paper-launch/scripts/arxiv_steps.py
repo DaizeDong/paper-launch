@@ -478,11 +478,32 @@ def pdf_pages(path):
         return "?"
 
 
-def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir="."):
+def paper_abstract(md):
+    """The abstract of a Markdown paper as arXiv plain text: the lines after an "Abstract" heading or
+    bold line, up to the next blank line that follows text, with emphasis and link markup removed."""
+    lines, out, on = md.split("\n"), [], False
+    for ln in lines:
+        t = ln.strip()
+        if not on:
+            on = bool(re.fullmatch(r"(#{1,4}\s*|\*\*)Abstract(\*\*)?[.:]?", t, re.I))
+            continue
+        if not t or t.startswith("<") or t.startswith("#"):
+            if out:
+                break
+            continue
+        out.append(t)
+    text = " ".join(out)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"\*\*|\*|__", "", text)
+    return text.strip() or None
+
+
+def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir=".", abstract=None):
     """Walk arXiv's replacement steps with the new source; stop before Submit Article unless submit.
     The Start page's certification and agreement boxes are ticked only with agree (the author's own
     statement); otherwise the walk stops there and names them. arXiv shows Submit Article only after
-    the compiled PDF is viewed, so the walk downloads it to preview_dir and reports its page count."""
+    the compiled PDF is viewed, so the walk downloads it to preview_dir and reports its page count.
+    comments and abstract replace the metadata fields when given; None keeps what arXiv has."""
     page.on("dialog", lambda d: d.accept())
     page.goto(replace_url)
     wait(4)
@@ -562,6 +583,10 @@ def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir="
         if comments is not None and box.count() and box.first.is_visible() and box.first.input_value() != comments:
             box.first.fill(comments)
             steps.append("comments set")
+        abox = page.locator("textarea[name=abstract]")
+        if abstract is not None and abox.count() and abox.first.is_visible() and abox.first.input_value() != abstract:
+            abox.first.fill(abstract)
+            steps.append("abstract set")
         for pat in (r"Replace", r"Check Files", r"Accept and Continue", r"Confirm", r"Process", r"Save and Continue", r"Continue", r"Next"):
             b = visible(page, pat)
             if b:

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-12-09
+
+- `arxiv-id`: finds the arXiv ID by title and author through the arXiv API, or with `--account` among the articles the logged-in account owns on arxiv.org/user, with the month's submission quota.
+- `after-arxiv` (`--apply` to write): puts the arXiv badge first on the code README's one-line flat badge row, adds the ID to its BibTeX and CITATION.cff, adds the `arxiv:<id>` tag, badge and BibTeX ID to the Hugging Face model and dataset cards, appends the arXiv link to the site news item and `site_publication.arxiv_lines` to the publications entry, and checks the paper source, site post and `site_arxiv_files`. Drafts for HF Daily Papers, alphaXiv, arXiv's Link code & data, awesome-list PRs and X and Reddit replies go to `after_arxiv.md`; nothing is sent.
+- `audit`: runs the launch's result checks, then checks Figure, Table, Section and Appendix references, declared counts (digits and number words) and numbers in derived files against the paper, and fingerprints every audited file.
+- `arxiv-replace`: refuses without a clean audit of the current files, rebuilds, zips the TeX source without build products and flags empty TeX files; `--apply` walks arXiv's Replace steps and stops before Submit Article, `--submit` also submits.
+- README header badges are flat and on one line with arXiv first; CITATION.cff and llms.txt carry the arXiv ID; the geo Scholar check also asks for `citation_arxiv_id` once the ID is set.
+- New `launch.json` fields: `arxiv_id`, `audit`, `arxiv`, `site_publication.arxiv_lines`, `site_arxiv_files`, `awesome_lists`. Config schema unchanged.
+
 ## [0.2.3] - 2026-12-09
 
 - Review page: once `blog.md` exists, the Zhihu and Juejin cards show and check that file, the text those platforms actually post, instead of the older generated copy; with an approved blog the Juejin summary also comes from it.

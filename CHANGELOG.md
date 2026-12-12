@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.3] - 2026-12-11
+
+- `after-arxiv` gives each BibTeX entry, in the code README and the Hugging Face cards, the arXiv fields it lacks: `eprint`, `archivePrefix`, `primaryClass` (read from the arXiv API, or `arxiv_primary_class` in the launch) and `journal` when no venue is named. A field is judged by its key; an entry whose only trace of the ID was its URL used to be left without `eprint`. Keys padded to one column stay aligned.
+
 ## [0.3.2] - 2026-12-10
 
 - `arxiv-replace` can set the new version's Abstract field: `arxiv.abstract` gives the text, or `arxiv.abstract_from_paper: true` takes it from the paper's Abstract heading or bold line as plain text. With neither, the old abstract stays, as before. The walk used to keep the old abstract even when the paper's abstract had changed.

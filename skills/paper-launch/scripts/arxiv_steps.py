@@ -101,18 +101,38 @@ def add_badge(text, arxiv_id):
     return badge(arxiv_id) + "\n\n" + text
 
 
-def fix_bibtex(text, arxiv_id):
-    """Add eprint, archivePrefix and (when there is no venue) journal to each BibTeX entry lacking the ID."""
+def primary_class(arxiv_id):
+    """The entry's primary category (such as cs.LG) from the public API; None when it cannot be read."""
+    url = "https://export.arxiv.org/api/query?" + urllib.parse.urlencode({"id_list": arxiv_id})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "paper-launch"}), timeout=60) as r:
+            el = ET.fromstring(r.read()).find(f"{ATOM}entry/{{http://arxiv.org/schemas/atom}}primary_category")
+        return el.get("term") if el is not None else None
+    except Exception:
+        return None
+
+
+def fix_bibtex(text, arxiv_id, primary=None):
+    """Give each BibTeX entry the arXiv fields it lacks: eprint, archivePrefix, primaryClass (when known)
+    and, when it names no venue, journal. A field is judged by its key, not by the ID appearing in a URL."""
     def entry(m):
         body = m.group(0)
-        if arxiv_id in body:
-            return body
-        add = [f"eprint = {{{arxiv_id}}}", "archivePrefix = {arXiv}"]
-        if not re.search(r"\b(journal|booktitle)\s*=", body):
+        has = lambda k: re.search(rf"(?im)^\s*{k}\s*=", body)
+        add = [] if has("eprint") else [f"eprint = {{{arxiv_id}}}"]
+        add += [] if has("archivePrefix") else ["archivePrefix = {arXiv}"]
+        add += [f"primaryClass = {{{primary}}}"] if primary and not has("primaryClass") else []
+        if not (has("journal") or has("booktitle")):
             add.insert(0, f"journal = {{arXiv preprint arXiv:{arxiv_id}}}")
+        if not add:
+            return body
         head, close = body.rstrip()[:-1].rstrip().rstrip(","), "\n}"
         indent = re.search(r"\n(\s+)\w+\s*=", body)
         ind = indent.group(1) if indent else "  "
+        fields = re.findall(r"\n\s+(\w+)( *)=", body)
+        if any(len(sp) > 1 for _, sp in fields):  # keys padded to one column: keep that column
+            width = max(len(k) for k in [k for k, _ in fields] + [a.split(" = ")[0] for a in add])
+            add = [k.ljust(width) + " = " + v for k, v in (a.split(" = ", 1) for a in add)]
+            head = re.sub(r"(\n\s+)(\w+) *=", lambda f: f.group(1) + f.group(2).ljust(width) + " =", head)
         return head + ",\n" + ",\n".join(ind + a for a in add) + close
     return re.sub(r"@\w+\{[^@`]*?\n\}", entry, text)
 
@@ -131,7 +151,7 @@ def fix_cff(text, arxiv_id):
     return text
 
 
-def card_with_arxiv(text, arxiv_id):
+def card_with_arxiv(text, arxiv_id, primary=None):
     """A Hugging Face card with an arxiv:<id> tag, the arXiv link and the ID in its BibTeX."""
     tag = f"arxiv:{arxiv_id}"
     m = re.match(r"---\n(.*?)\n---\n", text, re.S)
@@ -148,7 +168,7 @@ def card_with_arxiv(text, arxiv_id):
         text = f"---\ntags:\n- {tag}\n---\n" + text
     body_start = re.match(r"---\n.*?\n---\n", text, re.S).end()
     body = add_badge(text[body_start:], arxiv_id)
-    return text[:body_start] + fix_bibtex(body, arxiv_id)
+    return text[:body_start] + fix_bibtex(body, arxiv_id, primary)
 
 
 def hf_repo(url):
@@ -159,6 +179,7 @@ def hf_repo(url):
 def outlets_step(spec, settings, arxiv_id, work, apply):
     acts, work = [], Path(work)
     url = ABS + arxiv_id
+    primary = spec.get("arxiv_primary_class") or primary_class(arxiv_id)
     # paper source: the author's text, checked only
     paper = Path(spec["paper"]).read_text(encoding="utf-8")
     acts.append("paper source: links arXiv" if arxiv_id in paper else "paper source: no arXiv link; add one in the source and rebuild")
@@ -167,7 +188,7 @@ def outlets_step(spec, settings, arxiv_id, work, apply):
     clone = Path(gh["clone_path"]).expanduser() if gh.get("clone_path") else None
     if clone and (clone / ".git").exists():
         touched = []
-        for name, fix in (("README.md", lambda t: fix_bibtex(add_badge(t, arxiv_id), arxiv_id)), ("CITATION.cff", lambda t: fix_cff(t, arxiv_id))):
+        for name, fix in (("README.md", lambda t: fix_bibtex(add_badge(t, arxiv_id), arxiv_id, primary)), ("CITATION.cff", lambda t: fix_cff(t, arxiv_id))):
             f = clone / name
             if not f.exists():
                 acts.append(f"code {name}: missing")
@@ -188,7 +209,7 @@ def outlets_step(spec, settings, arxiv_id, work, apply):
         rr = hf_repo(spec.get("links", {}).get(key))
         if not rr:
             continue
-        acts += hf_card(rr[0], rr[1], arxiv_id, work, apply)
+        acts += hf_card(rr[0], rr[1], arxiv_id, work, apply, primary)
     # personal site
     site = settings.get("site") or {}
     repo = Path(site["repo_path"]).expanduser() if site.get("repo_path") else None
@@ -199,14 +220,14 @@ def outlets_step(spec, settings, arxiv_id, work, apply):
     return acts
 
 
-def hf_card(repo_id, kind, arxiv_id, work, apply):
+def hf_card(repo_id, kind, arxiv_id, work, apply, primary=None):
     from huggingface_hub import HfApi, hf_hub_download
     try:
         path = hf_hub_download(repo_id, "README.md", repo_type=kind, local_dir=str(Path(work) / "hf" / repo_id.replace("/", "__")))
     except Exception as e:
         return [f"hf {kind} {repo_id}: card not readable ({str(e)[:120]})"]
     old = Path(path).read_text(encoding="utf-8")
-    new = card_with_arxiv(old, arxiv_id)
+    new = card_with_arxiv(old, arxiv_id, primary)
     if new == old:
         return [f"hf {kind} {repo_id}: has the arxiv tag and link"]
     acts = [f"hf {kind} {repo_id}: add arxiv:{arxiv_id} tag, badge and BibTeX ID"]

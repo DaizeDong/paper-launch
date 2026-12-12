@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.0] - 2026-12-12
+
+- New `typeset` step kind in `release-check`: reads the built PDF and fails on the abstract running past page 1, a paragraph's first line alone at a page foot, its last one or two lines alone at a page top, a heading in the bottom band of a page with no text after it, a float-only page that is mostly blank, a figure or table printed more than one page after its first citation (Introduction citations exempt), and a one-word last line in the abstract or a caption. Body-paragraph runts are notes.
+- New `launch.json` field `typeset` (top level, merged with a step's own `typeset`): `pdf` plus configurable thresholds (`widow_lines`, `heading_foot_frac`, `floatpage_blank_max`, `float_distance_max`, `runt_fail`, `warn` and others); config schema unchanged.
+
 ## [0.4.0] - 2026-12-11
 
 - New `polish`: protected paragraph polish. Only one-paragraph units without their lead-ins go to the model (installed `llmcall`, or any outside model through `--export` and `--reply`); headings, math, tables, HTML blocks, footnotes, frozen paragraphs and their lists never leave the process. Each unit passes a fidelity gate (numbers, citations, inline math, cross-references, markup, terms, length, no dashes or new semicolons) or keeps its original; the rebuilt document must match the source's structure byte for byte. Writes `polished.md`, `polish_report.json` and `polish_diff.md`; `--apply` replaces the source.

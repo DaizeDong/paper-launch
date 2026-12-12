@@ -43,3 +43,7 @@ A model asked to improve a paper also moves headings, merges lists, rewrites fro
 ### One Ordered Release Check, Advisory Detectors Included
 
 Checks that live in separate scripts get skipped one at a time, and a check run on a stale build passes for the wrong reason. The release check runs the paper's own build and checks in one order from `launch.json`, stops at the first hard failure, and an AI-style detector in it only reports. Rejected alternative: A detector that fails the release, which turns a style judge into a gate on owner text it cannot certify.
+
+### Typeset Faults Are Fixed in the Layout Before the Words
+
+Widows, a spilled abstract or a figure two pages after its citation are found only by reading the built pages, so the typeset step reads them from the PDF on every release. A fault is fixed with LaTeX controls first, then figure height, and only then a wording trim the author approves, because the text was settled before layout began. Rejected alternative: Trimming sentences until the page breaks fall right, which edits approved text for a layout reason.

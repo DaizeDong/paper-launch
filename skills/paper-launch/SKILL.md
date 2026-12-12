@@ -7,7 +7,7 @@ description: "Launches a research paper on X, Reddit, HN, LinkedIn, Zhihu, Jueji
 
 Launch one research paper on every channel its readers use, and check it before each release: a
 protected paragraph polish, the printed font size of figures and tables, and one release check that
-runs the paper's own build and checks in order. Then per-platform copy, a de-AI pass whose
+runs the paper's own build and checks in order, ending with a typeset check of the built pages. Then per-platform copy, a de-AI pass whose
 numbers, formulas and links are checked by code, a text-free banner, one review page, then one
 command that posts everything the author approved, updates the author's site and code repository,
 and asks search engines to index the paper page.
@@ -46,7 +46,7 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `audit` | `commands` (`[{"cmd", "cwd"}]` that check numbers against the results data and exit non-zero on a mismatch), `counts` (noun phrase to the count every mention must state, such as `{"MoE models": 16}`), `outputs` (derived files whose numbers must all appear in the paper), `sources` (more files the audit covers, such as the paper's own source) |
 | `arxiv` | `build` (commands that rebuild the report), `source_dir` (TeX folder to zip; the compiled PDF and build products stay out) or `package` (a ready zip), `pdf`, `fresh_after` (files the package must be newer than), `comments` (the new Comments field; unset keeps the old one), `abstract` (the new Abstract field) or `abstract_from_paper` (`true` takes it from the paper's Abstract heading or bold line, as plain text); with neither the old abstract stays |
 | `site_publication.arxiv_lines`, `site_arxiv_files`, `awesome_lists` | Lines with `{id}`/`{url}` added under the publications entry's title line; more site files that must link arXiv; `[{"repo", "section"}]` lists to draft PRs for |
-| `polish`, `fontcheck`, `release_check` | Pre-release checks on the paper itself; fields in [reference/quality-checks.md](reference/quality-checks.md) |
+| `polish`, `fontcheck`, `typeset`, `release_check` | Pre-release checks on the paper itself; fields in [reference/quality-checks.md](reference/quality-checks.md) |
 | `zh_blog_file`, `copy_files` | Owner-approved texts kept under `approved/` in the launch folder: the Chinese blog, and per platform a JSON object of copy fields or Markdown whose `# ` line is the title (X posts split by `---` lines). They are used verbatim and only checked |
 
 ## Steps
@@ -69,7 +69,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | 9 | `audit` (`--accept-flagged`) | Runs the `audit.commands`, then checks Figure, Table, Section and Appendix references against what the paper defines, every declared count in the paper and outputs (digits and number words), and every number in the outputs against the paper; writes `audit.json` with a fingerprint of all audited files |
 | 9b | `polish` (`--export`, `--reply`, `--apply`) | Protected paragraph polish through `llmcall` (or an outside model via `--export` and `--reply`): gated units, structure verified byte for byte, `polish_diff.md` for the author; `--apply` replaces the source |
 | 9c | `fontcheck` | Printed size of every figure label, figure number and table in the built PDF against the floors; exits 1 on any violation |
-| 9d | `release-check` (`--skip`, `--start`) | Runs `release_check.steps` in order, stops at the first failing step that is not advisory, then prints the manual steps; its `audit` step writes the `audit.json` that `arxiv-replace` requires |
+| 9d | `release-check` (`--skip`, `--start`) | Runs `release_check.steps` in order (a `typeset` step checks page layout: abstract on page 1, widows, orphans, headings at a page foot, blank float pages, float distance, runts), stops at the first failing step that is not advisory, then prints the manual steps; its `audit` step writes the `audit.json` that `arxiv-replace` requires |
 | 10 | `arxiv-replace` (`--apply`, `--agree`, `--submit`) | Refuses without a clean audit of the current files, rebuilds and zips the source; `--apply` walks arXiv's Replace steps to the preview, `--agree` ticks the certification and agreement boxes, `--submit` also submits; details in [reference/arxiv.md](reference/arxiv.md) |
 
 ## Platform Rules the Adapters Encode

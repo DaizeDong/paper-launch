@@ -5,7 +5,9 @@ description: "Launches a research paper on X, Reddit, HN, LinkedIn, Zhihu, Jueji
 
 # paper-launch
 
-Launch one research paper on every channel its readers use: per-platform copy, a de-AI pass whose
+Launch one research paper on every channel its readers use, and check it before each release: a
+protected paragraph polish, the printed font size of figures and tables, and one release check that
+runs the paper's own build and checks in order. Then per-platform copy, a de-AI pass whose
 numbers, formulas and links are checked by code, a text-free banner, one review page, then one
 command that posts everything the author approved, updates the author's site and code repository,
 and asks search engines to index the paper page.
@@ -24,6 +26,7 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
 4. Links go in the main post, never only at the end or in a reply.
 5. An owner-approved text is used verbatim, never regenerated; the review page marks it approved, verbatim.
 6. No new arXiv version leaves before a clean number audit of the current sources, and the browser walk stops before the final Submit unless `--submit` is given.
+7. Polish sends only unit text to a model, never structure, lead-ins or frozen paragraphs; a unit that fails the fidelity gate keeps its original, and the source is replaced only with `--apply` after the author has read the diff.
 
 ## Inputs
 
@@ -43,6 +46,7 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `audit` | `commands` (`[{"cmd", "cwd"}]` that check numbers against the results data and exit non-zero on a mismatch), `counts` (noun phrase to the count every mention must state, such as `{"MoE models": 16}`), `outputs` (derived files whose numbers must all appear in the paper), `sources` (more files the audit covers, such as the paper's own source) |
 | `arxiv` | `build` (commands that rebuild the report), `source_dir` (TeX folder to zip; the compiled PDF and build products stay out) or `package` (a ready zip), `pdf`, `fresh_after` (files the package must be newer than), `comments` (the new Comments field; unset keeps the old one), `abstract` (the new Abstract field) or `abstract_from_paper` (`true` takes it from the paper's Abstract heading or bold line, as plain text); with neither the old abstract stays |
 | `site_publication.arxiv_lines`, `site_arxiv_files`, `awesome_lists` | Lines with `{id}`/`{url}` added under the publications entry's title line; more site files that must link arXiv; `[{"repo", "section"}]` lists to draft PRs for |
+| `polish`, `fontcheck`, `release_check` | Pre-release checks on the paper itself; fields in [reference/quality-checks.md](reference/quality-checks.md) |
 | `zh_blog_file`, `copy_files` | Owner-approved texts kept under `approved/` in the launch folder: the Chinese blog, and per platform a JSON object of copy fields or Markdown whose `# ` line is the title (X posts split by `---` lines). They are used verbatim and only checked |
 
 ## Steps
@@ -61,9 +65,12 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | 5b | `zh-blog` | With `zh_blog_file` set, copies that approved blog verbatim and runs only the checks. Otherwise drops draft and status lines, translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` without its leading H1, under the title `/zh_blog/title_prefix` plus `zh_question` (or the platform copy's own title when `zh_question` is unset) |
 | 6 | `geo` | Checks the Google Scholar `citation_*` tags, pings IndexNow, requests indexing and resubmits the sitemap in Search Console |
 | 7 | `arxiv-id` (`--account`) | Finds the ID by title and author through the arXiv API, or among the articles the logged-in account owns on arxiv.org/user, with the month's submission quota; set it as `arxiv_id` |
-| 8 | `after-arxiv [<id>]` (`--apply` to write) | Puts the arXiv badge first on the code README's one-line flat badge row, gives each BibTeX entry the arXiv fields it lacks (`eprint`, `archivePrefix`, `primaryClass` from the arXiv API or `arxiv_primary_class`, and `journal` when no venue is named; a field counts only by its key, not by the ID inside a URL), adds the ID to CITATION.cff (DOI and identifiers), adds the `arxiv:<id>` tag, badge and the same BibTeX fields to the Hugging Face model and dataset cards (`HF_TOKEN` in the environment), appends the arXiv link to the site's news item and `arxiv_lines` to the publications entry, then pushes. The paper source, the site post and `site_arxiv_files` are the author's text: they are only checked and reported. Writes `after_arxiv.md` with drafts that nothing sends: HF Daily Papers submission and authorship claim, alphaXiv claim, arXiv's Link code & data, awesome-list PRs, X and Reddit follow-up replies |
+| 8 | `after-arxiv [<id>]` (`--apply` to write) | Writes the arXiv ID into the code README badges and BibTeX, CITATION.cff, the Hugging Face cards and the site, checks the author's own texts, and drafts follow-ups that nothing sends; details in [reference/arxiv.md](reference/arxiv.md) |
 | 9 | `audit` (`--accept-flagged`) | Runs the `audit.commands`, then checks Figure, Table, Section and Appendix references against what the paper defines, every declared count in the paper and outputs (digits and number words), and every number in the outputs against the paper; writes `audit.json` with a fingerprint of all audited files |
-| 10 | `arxiv-replace` (`--apply`, `--agree`, `--submit`) | Refuses unless the audit is clean (or accepted) for the current files; runs `arxiv.build`, zips the source (leaving out empty TeX files nothing inputs) and reports empty TeX files still in use; without flags stops there. `--apply` resumes an unfinished replacement of the article listed under Article Submissions, or opens its Replace link, goes back to Add Files, deletes the old files, uploads the zip, sets the comments and abstract and walks the steps to the preview; there it downloads the compiled PDF (`arxiv_preview.pdf` in the work folder, page count printed), which is what makes arXiv show the final Submit button, and stops. `--agree` is the author's statement that ticks the Start page's contact certification and Submission Agreement; without it the walk stops on that page and names the boxes. `--submit` also clicks Submit and confirms the submission's status on the user page. An unknown page, or a button that does not advance the same page twice, stops the walk with its URL |
+| 9b | `polish` (`--export`, `--reply`, `--apply`) | Protected paragraph polish through `llmcall` (or an outside model via `--export` and `--reply`): gated units, structure verified byte for byte, `polish_diff.md` for the author; `--apply` replaces the source |
+| 9c | `fontcheck` | Printed size of every figure label, figure number and table in the built PDF against the floors; exits 1 on any violation |
+| 9d | `release-check` (`--skip`, `--start`) | Runs `release_check.steps` in order, stops at the first failing step that is not advisory, then prints the manual steps; its `audit` step writes the `audit.json` that `arxiv-replace` requires |
+| 10 | `arxiv-replace` (`--apply`, `--agree`, `--submit`) | Refuses without a clean audit of the current files, rebuilds and zips the source; `--apply` walks arXiv's Replace steps to the preview, `--agree` ticks the certification and agreement boxes, `--submit` also submits; details in [reference/arxiv.md](reference/arxiv.md) |
 
 ## Platform Rules the Adapters Encode
 

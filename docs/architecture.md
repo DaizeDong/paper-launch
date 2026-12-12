@@ -1,6 +1,6 @@
 # Architecture
 
-One CLI, `skills/paper-launch/scripts/paper_launch.py`, drives five modules:
+One CLI, `skills/paper-launch/scripts/paper_launch.py`, drives seven modules:
 
 | Module | Job |
 |---|---|
@@ -8,6 +8,8 @@ One CLI, `skills/paper-launch/scripts/paper_launch.py`, drives five modules:
 | `adapters.py` | Posts approved copy through the author's logged-in Chrome over the DevTools protocol, one function per platform, and holds the search-indexing calls (Scholar tag check, IndexNow, Search Console). |
 | `outlets.py` | The author's own outlets: the personal site (news item, post, publications entry, push) and the code repository (About, topics, a README in one short shape, CITATION.cff, llms.txt, release). Dry run unless `--apply`. |
 | `arxiv_steps.py` | Everything after an arXiv ID: finding it (API or the account page), writing it into the code README, BibTeX, CITATION.cff, Hugging Face cards and site, the number audit (result checks, cross-references, declared counts, numbers in derived files), packaging and walking the arXiv replacement, and the outreach drafts. |
+| `polish.py` | Protected paragraph polish: splits the paper losslessly into protected blocks and units, asks `llmcall` (or merges an outside reply), gates each unit for numbers, citations, math, cross-references, markup, terms, length, dashes and semicolons, and verifies the rebuilt structure against the source. |
+| `checks.py` | Checks on the built paper: printed font sizes of figure and table text, and the release-check runner that executes the steps `launch.json` lists (commands, LaTeX log, font check, layout assertions, audit, links, page renders) and prints the manual steps. |
 | `paper_launch.py` | Commands, banner rendering (headless Chromium, text-free SVG), the review page, approval by content hash, and the append-only launch log. |
 
 ## Flow
@@ -24,6 +26,8 @@ site / github (--apply) ──▶ personal site · code repository
 geo ──▶ Scholar tags · IndexNow · Search Console
 zh-blog ──▶ translation.md → blog.md (local) ──▶ Zhihu and Juejin posts
 arxiv-id ──▶ after-arxiv ──▶ code README · CITATION.cff · HF cards · site (--apply); after_arxiv.md drafts
+polish ──▶ polished.md + polish_diff.md (local) ──--apply──▶ paper source
+release-check ──▶ format · build · LaTeX log · fontcheck · layout · audit · links · detector · page renders ──▶ manual steps
 audit ──▶ audit.json ──gate──▶ arxiv-replace ──▶ build · zip · Replace or resume walk (stops at the preview)
 ```
 

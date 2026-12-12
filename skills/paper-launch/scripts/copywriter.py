@@ -73,8 +73,8 @@ def call_model(rewriter, system, user, environ=os.environ):
     if rewriter["kind"] == "llmcall":
         from llmcall import call
         r = call(system + "\n\n" + user, mode="judge", timeout=900)
-        if not getattr(r, "ok", False) or not r.text:
-            raise RewriterError("llmcall returned no text")
+        if not r or not r.text:
+            raise RewriterError("llmcall returned no text: " + str(getattr(r, "error", "") or ""))
         return r.text
     key = environ.get(rewriter.get("key_env") or "")
     if not rewriter.get("base_url") or not rewriter.get("models") or not key:

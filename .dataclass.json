@@ -1,6 +1,6 @@
 {
   "_comment": "TOOL is code and docs; FIXTURE is synthetic output of tools/make_fixtures.py; DATA is anything a real run writes, kept only in the PRIVATE paper-launch-config companion with no in-repo fallback. Declare a DATA path before its writer exists.",
-  "_audited": "2026-12-09: writers are paper_launch.py plan/approve/post/geo/site/github; every write goes through layout addresses into the PRIVATE companion; local work files go to the skill-local folder outside the repository.",
+  "_audited": "2026-12-09: writers are paper_launch.py plan/approve/post/geo/site/github/audit/release-check (log) and polish (work folder, and with --apply the author's paper source outside this repository); every write goes through layout addresses into the PRIVATE companion; local work files go to the skill-local folder outside the repository.",
   "data": [
     "config/",
     "data/",

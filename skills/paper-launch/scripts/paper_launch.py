@@ -13,6 +13,9 @@
     python paper_launch.py after-arxiv <launch> [<arxiv-id>] [--apply]  arXiv into code repo, HF cards, site; outreach drafts
     python paper_launch.py audit   <launch> [--accept-flagged]  result checks, cross-refs, counts, numbers in outputs
     python paper_launch.py arxiv-replace <launch> [--apply [--agree] [--submit]]  build and upload a new arXiv version
+    python paper_launch.py polish  <launch> [--export units.json | --reply reply.json] [--apply]  protected paragraph polish
+    python paper_launch.py fontcheck <launch>          printed text size of figures and tables in the built PDF
+    python paper_launch.py release-check <launch> [--skip links] [--start N]  the launch's full check, then the manual steps
 
 <launch> names a folder under the companion's launches/ holding launch.json (see SKILL.md).
 """
@@ -31,6 +34,8 @@ sys.path.insert(0, str(HERE))
 import copywriter  # noqa: E402
 import adapters  # noqa: E402
 import arxiv_steps  # noqa: E402
+import checks  # noqa: E402
+import polish  # noqa: E402
 import outlets  # noqa: E402
 from skill_config import load_config  # noqa: E402
 
@@ -467,20 +472,83 @@ def cmd_after_arxiv(args):
         print("(dry run; pass --apply to edit, commit, push and upload the cards)")
 
 
+def run_audit(lay, launch, spec, accept=False):
+    """Runs the audit, writes audit.json (the arxiv-replace gate reads it) and logs the result."""
+    work = work_dir(lay, launch)
+    rep = arxiv_steps.audit(spec)
+    rep["accepted"] = bool(accept and rep["problems"])
+    (work / "audit.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    log(lay, launch, {"platform": "audit", "status": "clean" if rep["ok"] else "accepted" if rep["accepted"] else "problems",
+                      "problems": len(rep["problems"])})
+    return rep
+
+
 def cmd_audit(args):
     lay = layout()
     spec = load_spec(lay, args.launch)
-    work = work_dir(lay, args.launch)
-    rep = arxiv_steps.audit(spec)
-    rep["accepted"] = bool(args.accept_flagged and rep["problems"])
-    (work / "audit.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    rep = run_audit(lay, args.launch, spec, args.accept_flagged)
     for c in rep["commands"]:
         print(f"check {c['code']}: {c['cmd']}")
     for p in rep["problems"]:
         print("problem:", p)
     print("audit:", "clean" if rep["ok"] else ("accepted with problems" if rep["accepted"] else "problems; arxiv-replace stays blocked"))
-    log(lay, args.launch, {"platform": "audit", "status": "clean" if rep["ok"] else "accepted" if rep["accepted"] else "problems",
-                           "problems": len(rep["problems"])})
+
+
+def cmd_polish(args):
+    lay = layout()
+    spec = load_spec(lay, args.launch)
+    work = work_dir(lay, args.launch)
+    opt = polish.options(spec)
+    src_path = Path(opt["source"])
+    src = src_path.read_bytes().decode("utf-8")
+    if args.export:
+        units = polish.export_units(src, opt)
+        Path(args.export).write_text(json.dumps(units, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+        print(f"exported {len(units)} units -> {args.export}; answer as [{{\"id\", \"text\"}}] and pass it with --reply")
+        return
+    if args.reply:
+        reply = json.loads(Path(args.reply).read_text(encoding="utf-8"))
+    else:
+        units = polish.export_units(src, opt)
+        print(f"polishing {len(units)} units through llmcall")
+        reply = polish.ask_model(units, opt)
+        (work / "polish_reply.json").write_text(json.dumps(reply, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    out, rep = polish.merge(src, reply, opt)
+    (work / "polish_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    (work / "polish_diff.md").write_text(polish.diff_markdown(rep), encoding="utf-8", newline="\n")
+    for r in rep["units"]:
+        if r["status"] == "rejected":
+            print(f"{r['id']} [{r['section'][:28]}] kept: {'; '.join(r['reasons'])}")
+    print(json.dumps(rep["summary"], ensure_ascii=False))
+    if out is None:
+        sys.exit("structure check failed; nothing written")
+    (work / "polished.md").write_text(out, encoding="utf-8", newline="")
+    print("diff for the author:", work / "polish_diff.md")
+    if args.apply:
+        src_path.write_text(out, encoding="utf-8", newline="")
+        print("replaced", src_path)
+    else:
+        print("candidate:", work / "polished.md", "(pass --apply after the author has read the diff)")
+
+
+def cmd_fontcheck(args):
+    lay = layout()
+    spec = load_spec(lay, args.launch)
+    out, bad = checks.font_check(spec.get("fontcheck") or {})
+    print("\n".join(out))
+    if bad:
+        print("\n".join([f"font check: {len(bad)} violation(s)"] + bad))
+        sys.exit(1)
+    print("font check: clean")
+
+
+def cmd_release_check(args):
+    lay = layout()
+    spec = load_spec(lay, args.launch)
+    skip = tuple(x for x in args.skip.split(",") if x)
+    code = checks.release_check(spec, lambda: run_audit(lay, args.launch, spec), skip, args.start)
+    log(lay, args.launch, {"platform": "release-check", "status": "clean" if code == 0 else "failed"})
+    sys.exit(code)
 
 
 def cmd_arxiv_replace(args):
@@ -534,7 +602,8 @@ def cmd_arxiv_replace(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("plan", "review", "approve", "post", "geo", "site", "github", "zh-blog", "arxiv-id", "after-arxiv", "audit", "arxiv-replace"):
+    for name in ("plan", "review", "approve", "post", "geo", "site", "github", "zh-blog", "arxiv-id", "after-arxiv", "audit", "arxiv-replace",
+                 "polish", "fontcheck", "release-check"):
         sp = sub.add_parser(name)
         sp.add_argument("launch")
         if name == "plan":
@@ -557,6 +626,13 @@ def main():
             sp.add_argument("--apply", action="store_true")
         if name == "audit":
             sp.add_argument("--accept-flagged", action="store_true")
+        if name == "polish":
+            sp.add_argument("--export", default="", help="write the units to this JSON file for an outside model and stop")
+            sp.add_argument("--reply", default="", help="merge this reply file instead of calling llmcall")
+            sp.add_argument("--apply", action="store_true", help="replace the source with the checked result")
+        if name == "release-check":
+            sp.add_argument("--skip", default="", help="comma-separated step kinds, or words from step names, to skip, such as links")
+            sp.add_argument("--start", type=int, default=1, help="first step number to run")
         if name == "arxiv-replace":
             sp.add_argument("--apply", action="store_true", help="walk the replacement in the browser, stopping before Submit Article")
             sp.add_argument("--submit", action="store_true", help="with --apply, also click Submit Article")
@@ -564,7 +640,8 @@ def main():
     args = ap.parse_args()
     {"plan": cmd_plan, "review": cmd_review, "approve": cmd_approve, "post": cmd_post, "geo": cmd_geo,
      "site": cmd_site, "github": cmd_github, "zh-blog": cmd_zh_blog, "arxiv-id": cmd_arxiv_id,
-     "after-arxiv": cmd_after_arxiv, "audit": cmd_audit, "arxiv-replace": cmd_arxiv_replace}[args.cmd](args)
+     "after-arxiv": cmd_after_arxiv, "audit": cmd_audit, "arxiv-replace": cmd_arxiv_replace,
+     "polish": cmd_polish, "fontcheck": cmd_fontcheck, "release-check": cmd_release_check}[args.cmd](args)
 
 
 if __name__ == "__main__":

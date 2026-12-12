@@ -8,7 +8,7 @@ Posting anything the author has not seen on the review page, and copy that chang
 
 ## Boundaries
 
-It does not write or edit the paper, reply to comments, grow accounts, solve captchas or log in for the author. Platforms without a working adapter get a ready-to-paste draft instead.
+It does not write the paper or rewrite whole sections; its only edit to the paper is a sentence-level polish the author reads as a diff and applies. It does not reply to comments, grow accounts, solve captchas or log in for the author. Platforms without a working adapter get a ready-to-paste draft instead.
 
 ## Principles
 
@@ -35,3 +35,11 @@ Once the author has approved a text, a new generation can only change what was a
 ### No New arXiv Version Before a Clean Number Audit
 
 Every arXiv version stays public forever, so a wrong count or a stale number in a replacement cannot be taken back. The audit fingerprints the files it checked, and the replacement refuses to start when any of them changed since. Rejected alternative: Rebuilding and uploading as soon as the text is edited, and auditing afterwards.
+
+### Polish Sees Only Unit Text, and the Author Applies It
+
+A model asked to improve a paper also moves headings, merges lists, rewrites frozen sentences and drops a citation, and a whole-section rewrite makes every such change at once. The polish sends only one-paragraph units without their lead-ins, gates each unit in code, verifies the rebuilt structure byte for byte, and changes the source only when the author applies the diff. Rejected alternative: Section-by-section rewrites by a model, reviewed as whole sections, where a small loss hides in a large diff.
+
+### One Ordered Release Check, Advisory Detectors Included
+
+Checks that live in separate scripts get skipped one at a time, and a check run on a stale build passes for the wrong reason. The release check runs the paper's own build and checks in one order from `launch.json`, stops at the first hard failure, and an AI-style detector in it only reports. Rejected alternative: A detector that fails the release, which turns a style judge into a gate on owner text it cannot certify.

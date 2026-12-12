@@ -1,6 +1,6 @@
 {
   "name": "paper-launch",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Launches a research paper on X, Reddit, HN, LinkedIn, Zhihu, Juejin and HF from one reviewed page. Use for “promote my new paper” or “把论文发到各个平台”。",
   "author": {
     "name": "DaizeDong"

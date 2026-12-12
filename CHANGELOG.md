@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-11
+
+- New `polish`: protected paragraph polish. Only one-paragraph units without their lead-ins go to the model (installed `llmcall`, or any outside model through `--export` and `--reply`); headings, math, tables, HTML blocks, footnotes, frozen paragraphs and their lists never leave the process. Each unit passes a fidelity gate (numbers, citations, inline math, cross-references, markup, terms, length, no dashes or new semicolons) or keeps its original; the rebuilt document must match the source's structure byte for byte. Writes `polished.md`, `polish_report.json` and `polish_diff.md`; `--apply` replaces the source.
+- New `fontcheck`: measures the printed glyph size of every figure label, figure number and table in the built PDF against configurable floors (defaults 7.5, 8 and 8 pt).
+- New `release-check`: runs the ordered steps in `launch.json` `release_check` (commands, LaTeX log, font check, layout assertions, audit, links, page renders; advisory steps only report), then prints the manual steps. Its audit step writes the `audit.json` that `arxiv-replace` requires.
+- New `launch.json` fields `polish`, `fontcheck` and `release_check`; config schema unchanged. Needs `pymupdf` for the PDF checks.
+- The `llmcall` rewriter now reads llmcall's result correctly; it used to report no text for every answer.
+
 ## [0.3.3] - 2026-12-11
 
 - `after-arxiv` gives each BibTeX entry, in the code README and the Hugging Face cards, the arXiv fields it lacks: `eprint`, `archivePrefix`, `primaryClass` (read from the arXiv API, or `arxiv_primary_class` in the launch) and `journal` when no venue is named. A field is judged by its key; an entry whose only trace of the ID was its URL used to be left without `eprint`. Keys padded to one column stay aligned.

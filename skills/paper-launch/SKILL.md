@@ -27,6 +27,7 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
 5. An owner-approved text is used verbatim, never regenerated; the review page marks it approved, verbatim.
 6. No new arXiv version leaves before a clean number audit of the current sources, and the browser walk stops before the final Submit unless `--submit` is given.
 7. Polish sends only unit text to a model, never structure, lead-ins or frozen paragraphs; a unit that fails the fidelity gate keeps its original, and the source is replaced only with `--apply` after the author has read the diff.
+8. The arXiv Authors field holds author names only, never affiliations, footnote numbers or markers; the audit fails otherwise.
 
 ## Inputs
 
@@ -36,7 +37,7 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 |---|---|
 | `title`, `paper` | Paper title and the path of its Markdown source |
 | `links` | `paper` (page URL), `pdf`, `code`, `model`, `data`; `paper` and `code` must appear in every main post |
-| `authors`, `summary`, `date` | Disclosure line, one-sentence summary, launch date |
+| `author_list`, `authors`, `summary`, `date` | Authors as `[{"name", "affiliations"}]` (preferred) or a free-text disclosure line, one-sentence summary, launch date. Copy gets names with affiliations; the arXiv Authors field gets plain names joined by `, `, taken from `author_list`, else `readme.authors`, else `authors` with bracketed affiliations, footnote digits and markers such as `*` stripped |
 | `figures`, `hero_figure` | `[{"name", "png"}]`; copy refers to them as `[[fig:<name>]]` |
 | `news_text`, `site_post`, `site_publication` | Optional site items: home news line, a ready post file, a publications entry (`file`, `entry`) |
 | `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
@@ -66,7 +67,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 | 6 | `geo` | Checks the Google Scholar `citation_*` tags, pings IndexNow, requests indexing and resubmits the sitemap in Search Console |
 | 7 | `arxiv-id` (`--account`) | Finds the ID by title and author through the arXiv API, or among the articles the logged-in account owns on arxiv.org/user, with the month's submission quota; set it as `arxiv_id` |
 | 8 | `after-arxiv [<id>]` (`--apply` to write) | Writes the arXiv ID into the code README badges and BibTeX, CITATION.cff, the Hugging Face cards and the site, checks the author's own texts, and drafts follow-ups that nothing sends; details in [reference/arxiv.md](reference/arxiv.md) |
-| 9 | `audit` (`--accept-flagged`) | Runs the `audit.commands`, then checks Figure, Table, Section and Appendix references against what the paper defines, every declared count in the paper and outputs (digits and number words), and every number in the outputs against the paper; writes `audit.json` with a fingerprint of all audited files |
+| 9 | `audit` (`--accept-flagged`) | Runs the `audit.commands`, then checks Figure, Table, Section and Appendix references against what the paper defines, every declared count in the paper and outputs (digits and number words), and every number in the outputs against the paper, and fails when the arXiv Authors string (printed for a new submission) is not plain names; writes `audit.json` with a fingerprint of all audited files |
 | 9b | `polish` (`--export`, `--reply`, `--apply`) | Protected paragraph polish through `llmcall` (or an outside model via `--export` and `--reply`): gated units, structure verified byte for byte, `polish_diff.md` for the author; `--apply` replaces the source |
 | 9c | `fontcheck` | Printed size of every figure label, figure number and table in the built PDF against the floors; exits 1 on any violation |
 | 9d | `release-check` (`--skip`, `--start`) | Runs `release_check.steps` in order (a `typeset` step checks page layout: abstract on page 1, widows, orphans, headings at a page foot, blank float pages, float distance, runts), stops at the first failing step that is not advisory, then prints the manual steps; its `audit` step writes the `audit.json` that `arxiv-replace` requires |

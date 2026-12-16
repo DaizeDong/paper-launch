@@ -107,10 +107,18 @@ def parse_json(text):
     return json.loads(text[text.index("{"): text.rindex("}") + 1])
 
 
+def authors_line(spec):
+    """The disclosure line with affiliations, for copy and drafts; never for arXiv."""
+    if spec.get("authors"):
+        return spec["authors"]
+    return ", ".join(a["name"] + (f" ({', '.join(a['affiliations'])})" if a.get("affiliations") else "")
+                     for a in spec.get("author_list") or [])
+
+
 def brief(spec, paper_text):
     links = "\n".join(f"- {k}: {v}" for k, v in spec.get("links", {}).items())
     figs = ", ".join(f["name"] for f in spec.get("figures", []))
-    return (f"Paper title: {spec['title']}\nAuthors and affiliations: {spec.get('authors', '')}\n"
+    return (f"Paper title: {spec['title']}\nAuthors and affiliations: {authors_line(spec)}\n"
             f"Links (use exactly):\n{links}\nFigure names: {figs or '(none)'}\n\n"
             f"Paper source (Markdown):\n{paper_text[:60000]}")
 

@@ -6,6 +6,7 @@ written. The paper source and the site post are the author's text: they are chec
 """
 import datetime
 import hashlib
+import html
 import json
 import re
 import subprocess
@@ -79,6 +80,74 @@ def resolve_id(spec, settings, given=None):
     if not found:
         raise SystemExit("no arXiv entry with this title yet; pass the ID, or run arxiv-id --account once it is announced")
     return found[0]
+
+
+# ---------------- the arXiv author field: names only ----------------
+NAME = re.compile(r"^[^\W\d_]+(?:[ .'’-]+[^\W\d_]+)*\.?$")
+MARKERS = re.compile(r"[\d*#^†‡§¶‖¹²³⁰-⁹]")
+BRACKETS = re.compile(r"[()\[\]{}]")
+
+
+def plain_names(text):
+    """Author names from a free-text author line. Bracketed affiliations, LaTeX, footnote digits and
+    symbols such as * and the dagger are dropped, then the line is split on commas, semicolons and "and"."""
+    t = re.sub(r"\$[^$]*\$", " ", text or "")
+    prev = None
+    while prev != t:
+        prev, t = t, re.sub(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}", " ", t)
+    t = MARKERS.sub(" ", re.sub(r"\\[A-Za-z]+", " ", t))
+    names = (re.sub(r"\s+", " ", x).strip(" ,") for x in re.split(r"[,;&]|\band\b", t))
+    return [n for n in names if n]
+
+
+def author_names(spec):
+    """The author names: from the structured author_list, else readme.authors, else the authors line."""
+    rows = spec.get("author_list") or (spec.get("readme") or {}).get("authors")
+    if rows:
+        return [n for a in rows for n in plain_names(a["name"])]
+    return plain_names(spec.get("authors", ""))
+
+
+def arxiv_authors(spec):
+    """The arXiv Authors field: plain names joined by ', ', never affiliations or markers."""
+    return ", ".join(author_names(spec))
+
+
+def author_problems(text):
+    """What in an author string is not a plain name: brackets, digits, footnote markers."""
+    out = ["brackets (affiliations or footnote numbers)"] if BRACKETS.search(text or "") else []
+    for n in re.split(r",|\band\b", text or ""):
+        n = n.strip()
+        if n and not BRACKETS.search(n) and not NAME.match(n):
+            out.append(f"not a plain name: {n!r}")
+    return out
+
+
+def live_authors(arxiv_id):
+    """The author text the abs page prints, as plain text; None when the page has no author line."""
+    req = urllib.request.Request(ABS + arxiv_id, headers={"User-Agent": "paper-launch"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        page = r.read().decode("utf-8", "replace")
+    m = re.search(r'<div class="authors">(.*?)</div>', page, re.S)
+    if not m:
+        return None
+    t = re.sub(r'<span class="descriptor">.*?</span>|<[^>]+>', "", m.group(1))
+    return re.sub(r"\s+", " ", html.unescape(t)).strip()
+
+
+def live_author_report(arxiv_id):
+    """One line on the live listing's author field, naming the fix when it is not names only."""
+    try:
+        live = live_authors(arxiv_id)
+    except Exception as e:
+        return f"arXiv authors: could not read {ABS}{arxiv_id} ({type(e).__name__})"
+    if live is None:
+        return f"arXiv authors: no author line on {ABS}{arxiv_id}"
+    bad = author_problems(live)
+    if not bad:
+        return "arXiv authors: names only"
+    return (f"arXiv authors PROBLEM on {ABS}{arxiv_id}: {live!r} has {'; '.join(bad)}; "
+            "the next arxiv-replace --apply sets the field to names only")
 
 
 # ---------------- writing the ID into the author's outlets ----------------
@@ -381,6 +450,8 @@ def audit(spec):
         else:
             rep["problems"].append(f"output missing: {p}")
     rep["problems"] += ["count: " + p for p in counts(texts, a.get("counts", {}))]
+    rep["arxiv_authors"] = arxiv_authors(spec)
+    rep["problems"] += ["arXiv authors: " + p for p in author_problems(rep["arxiv_authors"])]
     for name, text in texts.items():
         if name != "paper":
             extra = new_numbers(paper, text)
@@ -519,12 +590,14 @@ def paper_abstract(md):
     return text.strip() or None
 
 
-def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir=".", abstract=None):
+def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir=".", abstract=None, authors=None):
     """Walk arXiv's replacement steps with the new source; stop before Submit Article unless submit.
     The Start page's certification and agreement boxes are ticked only with agree (the author's own
     statement); otherwise the walk stops there and names them. arXiv shows Submit Article only after
     the compiled PDF is viewed, so the walk downloads it to preview_dir and reports its page count.
-    comments and abstract replace the metadata fields when given; None keeps what arXiv has."""
+    comments, abstract and authors replace the metadata fields when given; None keeps what arXiv has.
+    The authors field is set on the Metadata step (the page with the abstract box), so a replacement
+    also repairs an old field that carried affiliations."""
     page.on("dialog", lambda d: d.accept())
     page.goto(replace_url)
     wait(4)
@@ -608,6 +681,13 @@ def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir="
         if abstract is not None and abox.count() and abox.first.is_visible() and abox.first.input_value() != abstract:
             abox.first.fill(abstract)
             steps.append("abstract set")
+        if authors is not None and abox.count() and abox.first.is_visible():
+            fld = page.locator("textarea[name*=author i], input[type=text][name*=author i], input:not([type])[name*=author i]")
+            if not fld.count() or not fld.first.is_visible():
+                raise AdapterError(f"no Authors field on the Metadata step at {page.url}; set it by hand to: {authors}")
+            if fld.first.input_value() != authors:
+                fld.first.fill(authors)
+                steps.append("authors set: " + authors)
         for pat in (r"Replace", r"Check Files", r"Accept and Continue", r"Confirm", r"Process", r"Save and Continue", r"Continue", r"Next"):
             b = visible(page, pat)
             if b:

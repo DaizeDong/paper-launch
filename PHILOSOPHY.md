@@ -47,3 +47,7 @@ Checks that live in separate scripts get skipped one at a time, and a check run 
 ### Typeset Faults Are Fixed in the Layout Before the Words
 
 Widows, a spilled abstract or a figure two pages after its citation are found only by reading the built pages, so the typeset step reads them from the PDF on every release. A fault is fixed with LaTeX controls first, then figure height, and only then a wording trim the author approves, because the text was settled before layout began. Rejected alternative: Trimming sentences until the page breaks fall right, which edits approved text for a layout reason.
+
+### The arXiv Authors Field Holds Names Only
+
+arXiv prints the Authors field literally, so an affiliation in brackets or a footnote number becomes part of every listing, citation and author search for that version, and only a new version can change it. Affiliations stay in the structured author list for the paper, README and copy; the arXiv field is derived from that list as plain names, the audit fails on anything else, and a replacement rewrites the field. Rejected alternative: Reusing the disclosure line with affiliations for arXiv, which is how a numbered affiliation list ended up in a published listing.

@@ -431,6 +431,8 @@ def cmd_arxiv_id(args):
     spec = load_spec(lay, args.launch)
     found = arxiv_steps.api_lookup(spec["title"], (s.get("author") or {}).get("name", ""))
     print("arXiv API:", f"{found[0]} (v{found[1]})" if found else "no entry with this title and author yet")
+    if found or spec.get("arxiv_id"):
+        print(arxiv_steps.live_author_report(found[0] if found else spec["arxiv_id"]))
     if args.account:
         pw, page = browser_page(s)
         try:
@@ -455,6 +457,7 @@ def cmd_after_arxiv(args):
     work = work_dir(lay, args.launch)
     for a in arxiv_steps.outlets_step(dict(spec, arxiv_id=aid), s, aid, work, args.apply):
         print(a)
+    print(arxiv_steps.live_author_report(aid))
     urls = {}
     p = lay.read_path("launch-log", launch=args.launch)
     for l in (p.read_text(encoding="utf-8").splitlines() if p else []):
@@ -489,6 +492,7 @@ def cmd_audit(args):
     rep = run_audit(lay, args.launch, spec, args.accept_flagged)
     for c in rep["commands"]:
         print(f"check {c['code']}: {c['cmd']}")
+    print("arXiv authors (new submission and replacement):", rep["arxiv_authors"] or "(none in launch.json)")
     for p in rep["problems"]:
         print("problem:", p)
     print("audit:", "clean" if rep["ok"] else ("accepted with problems" if rep["accepted"] else "problems; arxiv-replace stays blocked"))
@@ -573,6 +577,11 @@ def cmd_arxiv_replace(args):
         if not abstract:
             sys.exit("abstract_from_paper is set but the paper has no Abstract heading or bold Abstract line")
     print("abstract:", abstract if abstract is not None else "(left as it is)")
+    authors = arxiv_steps.arxiv_authors(spec) or None
+    bad = arxiv_steps.author_problems(authors or "")
+    if bad:
+        sys.exit("the arXiv authors field would not be names only: " + "; ".join(bad))
+    print("authors:", authors or "(left as they are)")
     if not args.apply:
         print("(local dry run; --apply walks the replacement up to Submit Article, --apply --submit also submits)")
         return
@@ -587,7 +596,7 @@ def cmd_arxiv_replace(args):
         if row.get("resume"):
             print("resuming the unfinished replacement", row["resume"])
         steps = arxiv_steps.replace(page, row.get("resume") or row["replace"], pkg, comments, args.submit, args.agree, work,
-                                    abstract)
+                                    abstract, authors)
     except adapters.AdapterError as e:
         log(lay, args.launch, {"platform": "arxiv-replace", "status": "unclear", "error": str(e)[:300]})
         sys.exit(f"UNCLEAR, check https://arxiv.org/user/ before rerunning: {e}")

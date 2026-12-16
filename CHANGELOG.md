@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] - 2026-12-16
+
+- The arXiv Authors field is now plain names joined by `, `, never affiliations, footnote numbers or markers. It comes from the new structured `launch.json` field `author_list` (`[{"name", "affiliations"}]`), else `readme.authors`, else the free-text `authors` line with bracketed affiliations, LaTeX, digits and symbols such as `*` and the dagger stripped. Copy still gets names with affiliations, built from `author_list` when `authors` is absent.
+- `arxiv-replace --apply` sets the Authors field on the Metadata step, next to comments and abstract, so a replacement also repairs an old field; the dry run prints it and refuses when it would not be plain names.
+- `audit` prints the arXiv Authors string to use for a new submission and fails when it is not plain names.
+- `arxiv-id` and `after-arxiv` read the live abs page and report when its author line holds brackets, digits or markers.
+- Config schema unchanged; no migration.
+
 ## [0.5.0] - 2026-12-12
 
 - New `typeset` step kind in `release-check`: reads the built PDF and fails on the abstract running past page 1, a paragraph's first line alone at a page foot, its last one or two lines alone at a page top, a heading in the bottom band of a page with no text after it, a float-only page that is mostly blank, a figure or table printed more than one page after its first citation (Introduction citations exempt), and a one-word last line in the abstract or a caption. Body-paragraph runts are notes.

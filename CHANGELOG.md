@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0] - 2026-12-17
+
+- New `stale`: opens every public page of a launch in the logged-in browser and lists wording a new version superseded, with `launch.json` `stale` (`patterns`, `allow`, `urls`, `frozen`). Frozen pages (uneditable posts, a banned subreddit, mirrored abstracts) are reported with their reason and do not fail.
+- New `followup <file>`: runs an approved list of actions on posts that already exist, each once: a reply under an X post, a comment on the Hugging Face paper page, a new LinkedIn post, the GitHub social preview upload, and exact-text edits of a Hugging Face Post or a Reddit post (a subreddit ban is reported, not retried).
+- `geo` reaches the Search Console search box in a headless window and reports Google's own error dialog instead of `unknown`.
+- GitHub release notes lead with the arXiv link.
+- Config schema unchanged; no migration.
+
 ## [0.7.0] - 2026-12-17
 
 - `approve --only x,linkedin` approves some platforms; the approval now holds one hash per platform, so a later approval keeps the earlier ones and editing one platform's copy voids only that platform. An approval written by an older version must be redone.

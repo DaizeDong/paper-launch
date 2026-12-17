@@ -16,6 +16,8 @@
     python paper_launch.py polish  <launch> [--export units.json | --reply reply.json] [--apply]  protected paragraph polish
     python paper_launch.py fontcheck <launch>          printed text size of figures and tables in the built PDF
     python paper_launch.py release-check <launch> [--skip links] [--start N]  the launch's full check, then the manual steps
+    python paper_launch.py stale   <launch>            open every public page of the launch and list stale wording
+    python paper_launch.py followup <launch> <file> [--apply]  replies, comments and edits on posts that already exist
 
 <launch> names a folder under the companion's launches/ holding launch.json (see SKILL.md).
 """
@@ -35,6 +37,7 @@ import copywriter  # noqa: E402
 import adapters  # noqa: E402
 import arxiv_steps  # noqa: E402
 import checks  # noqa: E402
+import followups  # noqa: E402
 import polish  # noqa: E402
 import outlets  # noqa: E402
 from skill_config import load_config  # noqa: E402
@@ -632,13 +635,102 @@ def cmd_arxiv_replace(args):
                            "package_sha256": sha(pkg)})
 
 
+def public_urls(lay, launch, spec):
+    """Every public page of the launch: launch.json links, everything the log recorded, and stale.urls."""
+    urls = list((spec.get("links") or {}).values()) + list((spec.get("stale") or {}).get("urls", []))
+    for k in ("zhihu_article",):
+        if spec.get(k):
+            urls.append(spec[k])
+    if spec.get("arxiv_id"):
+        urls += [f"https://arxiv.org/abs/{spec['arxiv_id']}", f"https://huggingface.co/papers/{spec['arxiv_id']}"]
+    p = lay.read_path("launch-log", launch=launch)
+    if p:
+        for l in p.read_text(encoding="utf-8").splitlines():
+            u = json.loads(l).get("url") if l else None
+            if u and u.startswith("http") and not u.endswith("/published"):
+                urls.append(u)
+    return [u for u in dict.fromkeys(urls) if not re.search(r"\.(pdf|zip|safetensors)$", u)]
+
+
+def cmd_stale(args):
+    lay, s = layout(), settings()
+    spec = load_spec(lay, args.launch)
+    st = spec.get("stale") or {}
+    if not st.get("patterns"):
+        sys.exit('stale needs launch.json "stale": {"patterns": [...], "allow": [...], "urls": [...]}')
+    urls = public_urls(lay, args.launch, spec)
+    pw, page = browser_page(s)
+    try:
+        res = followups.stale_sweep(page, urls, st["patterns"], st.get("allow", []))
+    finally:
+        page.close()
+        pw.stop()
+    bad = 0
+    frozen = st.get("frozen", {})  # URL -> why it cannot be changed (tweets, banned sub, mirrored abstracts)
+    for r in res:
+        if r["url"] in frozen and (r.get("hits") or r.get("error")):
+            print("FROZEN", r["url"], "-", frozen[r["url"]], f"({len(r.get('hits', []))} stale)")
+        elif r.get("error"):
+            bad += 1
+            print("UNREAD", r["url"], "-", r["error"])
+        elif r["hits"]:
+            bad += 1
+            print("STALE ", r["url"])
+            for h in r["hits"][:5]:
+                print("        ...", h)
+        else:
+            print("ok    ", r["url"])
+    log(lay, args.launch, {"platform": "stale-sweep", "status": "clean" if not bad else "found", "pages": len(res), "flagged": bad})
+    sys.exit(1 if bad else 0)
+
+
+def cmd_followup(args):
+    lay, s = layout(), settings()
+    spec = load_spec(lay, args.launch)
+    f = Path(args.file)
+    if not f.is_absolute():
+        f = lay.read_path("launch-spec", launch=args.launch).parent / f
+    acts = json.loads(f.read_text(encoding="utf-8"))
+    name = f.stem
+    done = set()
+    p = lay.read_path("launch-log", launch=args.launch)
+    if p:
+        done = {json.loads(l)["platform"] for l in p.read_text(encoding="utf-8").splitlines() if l and json.loads(l).get("status") == "posted"}
+    todo = [(i, a) for i, a in enumerate(acts) if followups.action_key(name, i, a) not in done]
+    for i, a in enumerate(acts):
+        print(("todo " if (i, a) in todo else "done ") + followups.action_key(name, i, a))
+    if not args.apply or not todo:
+        print("(dry run; pass --apply to post)" if todo else "nothing to do")
+        return
+    ctx = {"spec": spec, "settings": s, "notes": []}
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pwm:
+        browser = pwm.chromium.connect_over_cdp(s["browser"]["cdp_url"])
+        for i, a in todo:
+            key = followups.action_key(name, i, a)
+            page = browser.contexts[0].new_page()
+            page.set_viewport_size({"width": 1300, "height": 1400})
+            try:
+                url = followups.ACTIONS[a["kind"]](page, a, ctx)
+                log(lay, args.launch, {"platform": key, "status": "posted", "url": url})
+                print(key, ": done", url or "")
+            except Exception as e:
+                log(lay, args.launch, {"platform": key, "status": "failed", "error": str(e)[:300]})
+                print(key, ": FAILED,", str(e)[:200])
+            finally:
+                page.close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("plan", "review", "approve", "post", "geo", "site", "github", "zh-blog", "arxiv-id", "after-arxiv", "audit", "arxiv-replace",
-                 "polish", "fontcheck", "release-check"):
+                 "polish", "fontcheck", "release-check", "stale", "followup"):
         sp = sub.add_parser(name)
         sp.add_argument("launch")
+        if name == "followup":
+            sp.add_argument("file", help="follow-up JSON; a relative path is read from the launch folder")
+            sp.add_argument("--apply", action="store_true")
         if name == "plan":
             sp.add_argument("--only", default="")
             sp.add_argument("--no-deai", action="store_true")
@@ -675,7 +767,8 @@ def main():
     {"plan": cmd_plan, "review": cmd_review, "approve": cmd_approve, "post": cmd_post, "geo": cmd_geo,
      "site": cmd_site, "github": cmd_github, "zh-blog": cmd_zh_blog, "arxiv-id": cmd_arxiv_id,
      "after-arxiv": cmd_after_arxiv, "audit": cmd_audit, "arxiv-replace": cmd_arxiv_replace,
-     "polish": cmd_polish, "fontcheck": cmd_fontcheck, "release-check": cmd_release_check}[args.cmd](args)
+     "polish": cmd_polish, "fontcheck": cmd_fontcheck, "release-check": cmd_release_check,
+     "stale": cmd_stale, "followup": cmd_followup}[args.cmd](args)
 
 
 if __name__ == "__main__":

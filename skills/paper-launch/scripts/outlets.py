@@ -195,6 +195,12 @@ def active_gh():
     return m[0] if m else None
 
 
+def release_notes(spec):
+    links = ([("arXiv", f"https://arxiv.org/abs/{spec['arxiv_id']}")] if spec.get("arxiv_id") else []) + \
+        [(k, v) for k, v in spec["links"].items() if v]
+    return "\n".join(f"- {k}: {v}" for k, v in links)
+
+
 def github_step(gh, spec, work, apply):
     acts = []
     repo = gh["repo"]
@@ -251,7 +257,7 @@ def github_step(gh, spec, work, apply):
         if touched:
             acts.append("repo push: " + git_push(clone, "Update paper links and citation", touched))
         if tag and run(["gh", "release", "view", tag, "-R", repo], check=False).returncode:
-            notes = "\n".join(f"- {k}: {v}" for k, v in spec["links"].items() if v)
+            notes = release_notes(spec)
             run(["gh", "release", "create", tag, "-R", repo, "--title", spec["title"], "--notes", notes])
             acts.append(f"release: created {tag}")
     finally:

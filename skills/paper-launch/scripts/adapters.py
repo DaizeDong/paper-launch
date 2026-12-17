@@ -412,9 +412,10 @@ def citation_check(url, arxiv_id=None):
 def search_console(page, site_url, page_url):
     """Request indexing for one URL and resubmit sitemap.xml in Google Search Console."""
     rid = urllib.request.quote(site_url, safe="")
+    page.set_viewport_size({"width": 1400, "height": 1000})  # a narrow headless window hides the header search box
     page.goto(f"https://search.google.com/search-console?resource_id={rid}")
     wait(5)
-    box = page.locator("input[type=text]").first
+    box = page.locator("input[type=text]").locator("visible=true").first
     box.click()
     box.fill(page_url)
     page.keyboard.press("Enter")
@@ -426,8 +427,10 @@ def search_console(page, site_url, page_url):
     result = "unknown"
     for _ in range(90):
         wait(2)
-        t = page.inner_text("body")[-3000:]
-        for key, val in (("已请求编入索引", "requested"), ("Indexing requested", "requested"), ("配额", "quota"), ("quota", "quota")):
+        d = page.locator("[role=dialog]").locator("visible=true")
+        t = " ".join(d.all_inner_texts()) if d.count() else ""  # the answer shows in a dialog
+        for key, val in (("已请求编入索引", "requested"), ("Indexing requested", "requested"), ("配额", "quota"), ("quota", "quota"),
+                         ("出了点问题", "google-error, retry later"), ("went wrong", "google-error, retry later")):
             if key in t:
                 result = val
         if result != "unknown":

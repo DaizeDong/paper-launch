@@ -8,14 +8,14 @@ Launch a research paper on every platform from one reviewed page.
 
 <!-- generated:badges -->
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
-[![Version: v0.7.0](https://img.shields.io/badge/Version-v0.7.0-blue)](CHANGELOG.md)
+[![Version: v0.8.0](https://img.shields.io/badge/Version-v0.8.0-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 <!-- /generated:badges -->
 
 ## What It Is
 
-paper-launch reads a paper's Markdown source and writes copy for X, Reddit, Hacker News, LinkedIn, Zhihu, Juejin, Hugging Face and Xiaohongshu, removes the AI tone with a model and checks in code that every number, formula and link survived. It renders a text-free abstract banner and lays every platform's copy and images out on one local review page. After you approve, one command posts through your own logged-in browser, updates your site and code repository, and asks search engines to index the paper page. Before each release it polishes paragraphs without touching structure or frozen text, measures the printed font size of figures and tables, checks the typeset pages (abstract on page 1, widows, orphans, headings at a page foot, float placement, one-word last lines), and runs the paper's own build and checks in one ordered release check. Once arXiv announces the paper, it writes the ID into the code repository, model and dataset cards and site, drafts the follow-ups, and uploads a new version only after a clean number audit, with the arXiv Authors field set to plain names. Texts you have already approved are used verbatim and only checked. Real launch records live only in your private companion repository. The full procedure is in [SKILL.md](skills/paper-launch/SKILL.md).
+paper-launch reads a paper's Markdown source and writes copy for X, Reddit, Hacker News, LinkedIn, Zhihu, Juejin, Hugging Face and Xiaohongshu, removes the AI tone with a model and checks in code that every number, formula and link survived. It renders a text-free abstract banner and lays every platform's copy and images out on one local review page. After you approve, one command posts through your own logged-in browser, updates your site and code repository, and asks search engines to index the paper page. Before each release it polishes paragraphs without touching structure or frozen text, measures the printed font size of figures and tables, checks the typeset pages (abstract on page 1, widows, orphans, headings at a page foot, float placement, one-word last lines), and runs the paper's own build and checks in one ordered release check. Once arXiv announces the paper, it writes the ID into the code repository, model and dataset cards and site, drafts the follow-ups, sweeps every public page for wording a new version superseded, runs the approved follow-ups (replies, comments and edits of existing posts), and uploads a new version only after a clean number audit, with the arXiv Authors field set to plain names. Texts you have already approved are used verbatim and only checked. Real launch records live only in your private companion repository. The full procedure is in [SKILL.md](skills/paper-launch/SKILL.md).
 
 ## Use
 

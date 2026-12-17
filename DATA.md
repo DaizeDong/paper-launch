@@ -39,7 +39,7 @@ Generated from `layout.json`. Code asks for an address; the tree decides the pat
   - `launches/{launch}/` `launches`: One folder per paper launch.
     - `launch.json` `launch-spec`: Paper source path, title, links, figures and target date the author writes for one launch (written by the owner).
     - `copy.json` `launch-copy`: Generated and de-AI'd copy per platform with the fidelity report; the reviewed text.
-    - `approval.json` `launch-approval`: What the author approved on the review page and when.
+    - `approval.json` `launch-approval`: Per platform, the hash of the copy the author approved on the review page and when.
     - `log.jsonl` `launch-log`: Every post attempt with platform, status and the public URL it produced.
     - `approved/` `launch-approved`: Owner-approved texts used verbatim: the Chinese blog and per-platform copy files that launch.json names (written by the owner).
 - local, `%LOCALAPPDATA%/skill-local/paper-launch-<id8>/`: losable caches, logs and scratch

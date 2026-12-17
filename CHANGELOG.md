@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0] - 2026-12-17
+
+- `approve --only x,linkedin` approves some platforms; the approval now holds one hash per platform, so a later approval keeps the earlier ones and editing one platform's copy voids only that platform. An approval written by an older version must be redone.
+- `post --update` also updates an existing Juejin article in place when `launch.json` names its editor URL in the new field `juejin_draft`, instead of publishing a duplicate.
+- Zhihu and Juejin titles that already carry `/zh_blog/title_prefix` no longer get it twice.
+- `post` also counts an `updated` log entry as an existing article, so a plain `post` no longer publishes a duplicate of an article that was only ever updated.
+
 ## [0.6.0] - 2026-12-16
 
 - The arXiv Authors field is now plain names joined by `, `, never affiliations, footnote numbers or markers. It comes from the new structured `launch.json` field `author_list` (`[{"name", "affiliations"}]`), else `readme.authors`, else the free-text `authors` line with bracketed affiliations, LaTeX, digits and symbols such as `*` and the dagger stripped. Copy still gets names with affiliations, built from `author_list` when `authors` is absent.

@@ -3,8 +3,8 @@
 
     python paper_launch.py plan    <launch>            generate and check copy, build banners and the review page
     python paper_launch.py review  <launch>            rebuild banners and the review page from copy.json
-    python paper_launch.py approve <launch>            record approval of the current copy (run after reading the page)
-    python paper_launch.py post    <launch> [--only x,reddit] [--dry-run]
+    python paper_launch.py approve <launch> [--only x,linkedin]  record approval per platform (run after reading the page)
+    python paper_launch.py post    <launch> [--only x,reddit] [--dry-run] [--update]
     python paper_launch.py geo     <launch>            citation tags check, IndexNow, Search Console
     python paper_launch.py site    <launch> [--apply]  home news item, post staging, publications entry, push
     python paper_launch.py github  <launch> [--apply]  repo About and topics, short README, CITATION.cff, llms.txt, release
@@ -76,6 +76,11 @@ def work_dir(lay, launch):
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def copy_sha(c):
+    """Hash of one platform's copy, so approving or editing one platform leaves the others alone."""
+    return hashlib.sha256(json.dumps(c, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 # ---------------- banner ----------------
@@ -231,13 +236,22 @@ def cmd_approve(args):
     if cp is None:
         sys.exit("nothing to approve; run plan first")
     copy = json.loads(cp.read_text(encoding="utf-8"))
-    bad = [p for p, c in copy["platforms"].items() if c["problems"]]
+    want = args.only.split(",") if args.only else sorted(copy["platforms"])
+    unknown = [p for p in want if p not in copy["platforms"]]
+    if unknown:
+        sys.exit("not in copy.json: " + ", ".join(unknown))
+    bad = [p for p in want if copy["platforms"][p]["problems"]]
     if bad and not args.accept_flagged:
         sys.exit("these platforms still have problems: " + ", ".join(bad) + " (fix copy.json, or pass --accept-flagged)")
-    rec = {"approved_at": datetime.datetime.now().isoformat(timespec="seconds"), "copy_sha256": sha(cp),
-           "platforms": sorted(copy["platforms"])}
+    ap = lay.read_path("launch-approval", launch=args.launch)
+    old = json.loads(ap.read_text(encoding="utf-8")) if ap else {}
+    plats = old.get("platforms") if isinstance(old.get("platforms"), dict) else {}  # an old whole-file approval is not carried over
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    for p in want:
+        plats[p] = {"approved_at": now, "sha256": copy_sha(copy["platforms"][p]["copy"])}
+    rec = {"platforms": plats}
     lay.write_path("launch-approval", launch=args.launch).write_text(json.dumps(rec, indent=1), encoding="utf-8", newline="\n")
-    print("approved:", ", ".join(rec["platforms"]))
+    print("approved:", ", ".join(want))
 
 
 def log(lay, launch, rec):
@@ -250,7 +264,9 @@ def posted(lay, launch):
     p = lay.read_path("launch-log", launch=launch)
     if p is None:
         return set()
-    return {json.loads(l)["platform"] for l in p.read_text(encoding="utf-8").splitlines() if l and json.loads(l).get("status") == "posted"}
+    # an "updated" entry also means the article exists, so a plain post would publish a duplicate
+    return {json.loads(l)["platform"] for l in p.read_text(encoding="utf-8").splitlines()
+            if l and json.loads(l).get("status") in ("posted", "updated")}
 
 
 def cmd_post(args):
@@ -261,21 +277,26 @@ def cmd_post(args):
     if cp is None or ap is None:
         sys.exit("approve the review page first")
     approval = json.loads(ap.read_text(encoding="utf-8"))
-    if approval["copy_sha256"] != sha(cp):
-        sys.exit("copy.json changed after approval; review and approve again")
     copy = json.loads(cp.read_text(encoding="utf-8"))
-    want = args.only.split(",") if args.only else approval["platforms"]
+    if not isinstance(approval.get("platforms"), dict):
+        sys.exit("approval.json is in the old whole-file form; run approve again")
+    ok = {p for p, a in approval["platforms"].items()
+          if p in copy["platforms"] and a["sha256"] == copy_sha(copy["platforms"][p]["copy"])}
+    want = args.only.split(",") if args.only else sorted(approval["platforms"])
     done = posted(lay, args.launch)
     work = work_dir(lay, args.launch)
     figure_png = {f["name"]: f.get("png") or f.get("file") for f in spec.get("figures", [])}
     ctx = {"spec": spec, "settings": s, "work": str(work), "figure_png": figure_png, "notes": [],
            "hero_image": figure_png.get(spec.get("hero_figure", "")), "x_images": {0: figure_png.get(spec.get("hero_figure", ""))}}
     plan = []
+    updatable = {"zhihu": spec.get("zhihu_article"), "juejin": spec.get("juejin_draft")}
     for plat in want:
-        if plat in done and not (args.update and plat == "zhihu" and spec.get("zhihu_article")):
+        if plat in done and not (args.update and updatable.get(plat)):
             print(plat, ": already posted, skipped")
         elif plat not in approval["platforms"]:
             print(plat, ": not approved, skipped")
+        elif plat not in ok:
+            print(plat, ": copy changed after approval; review and approve it again, skipped")
         elif plat not in adapters.ADAPTERS:
             print(plat, ": no adapter; post the reviewed copy by hand")
         else:
@@ -412,7 +433,10 @@ def blog_copy(work, spec, s, copy, plat):
                   lambda m: "[[fig:" + m.group(1) + "]]" if m.group(1) in names else m.group(0), p.read_text(encoding="utf-8"))
     body = re.sub(r"\A\s*# [^\n]*\n+", "", body)  # the title field holds the title; a leading H1 would repeat it
     prefix = (s.get("zh_blog") or {}).get("title_prefix", "【研究分享】")
-    title = zh_title(spec, s) if spec.get("zh_question") or not copy.get("title") else prefix + copy["title"]
+    own = copy.get("title") or ""
+    while prefix and own.startswith(prefix):  # a title that already carries the prefix would get it twice
+        own = own[len(prefix):]
+    title = zh_title(spec, s) if spec.get("zh_question") or not own else prefix + own
     out = dict(copy, title=title, body=body)
     if plat == "juejin" and (spec.get("zh_blog_file") or not out.get("summary")):  # an approved blog supplies its own summary
         out["summary"] = re.sub(r"\s+", " ", re.sub(r"[#*>\[\]()!]", "", body))[:100]
@@ -620,10 +644,11 @@ def main():
             sp.add_argument("--no-deai", action="store_true")
         if name == "approve":
             sp.add_argument("--accept-flagged", action="store_true")
+            sp.add_argument("--only", default="", help="comma-separated platforms to approve; the others keep their approval")
         if name == "post":
             sp.add_argument("--only", default="")
             sp.add_argument("--dry-run", action="store_true")
-            sp.add_argument("--update", action="store_true", help="update the existing Zhihu article named by launch.json zhihu_article")
+            sp.add_argument("--update", action="store_true", help="update the existing articles named by launch.json zhihu_article and juejin_draft")
         if name in ("site", "github"):
             sp.add_argument("--apply", action="store_true")
         if name == "zh-blog":

@@ -42,7 +42,7 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `news_text`, `site_post`, `site_publication` | Optional site items: home news line, a ready post file, a publications entry (`file`, `entry`) |
 | `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
 | `readme` | Optional README content (authors, affiliations, teaser, intro, four bullets, news, install, quickstart, predictors, measure, bibtex, license; `write: true` to replace the README) |
-| `blog_source`, `blog_strip`, `zh_question`, `zh_blog_figures`, `zhihu_article` | Optional Chinese blog inputs: the English blog Markdown, extra line patterns to drop from it first (draft and status notes are always dropped), the question title, the figures to keep, and an existing Zhihu article to update |
+| `blog_source`, `blog_strip`, `zh_question`, `zh_blog_figures`, `zhihu_article`, `juejin_draft` | Optional Chinese blog inputs: the English blog Markdown, extra line patterns to drop from it first (draft and status notes are always dropped), the question title, the figures to keep, an existing Zhihu article to update, and the editor URL (`https://juejin.cn/editor/drafts/<id>`) of an existing Juejin article to update |
 | `arxiv_id`, `arxiv_primary_class` | The announced arXiv ID (README badges, CITATION.cff, llms.txt, geo and the after-arXiv steps use it) and, optionally, its primary category for BibTeX `primaryClass` (read from the arXiv API when unset) |
 | `audit` | `commands` (`[{"cmd", "cwd"}]` that check numbers against the results data and exit non-zero on a mismatch), `counts` (noun phrase to the count every mention must state, such as `{"MoE models": 16}`), `outputs` (derived files whose numbers must all appear in the paper), `sources` (more files the audit covers, such as the paper's own source) |
 | `arxiv` | `build` (commands that rebuild the report), `source_dir` (TeX folder to zip; the compiled PDF and build products stay out) or `package` (a ready zip), `pdf`, `fresh_after` (files the package must be newer than), `comments` (the new Comments field; unset keeps the old one), `abstract` (the new Abstract field) or `abstract_from_paper` (`true` takes it from the paper's Abstract heading or bold line, as plain text); with neither the old abstract stays |
@@ -60,7 +60,7 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
 |---|---|---|
 | 1 | `plan` | Takes each platform in `copy_files` verbatim and only checks it; writes copy for every other platform in `/platforms`, de-AIs every text field, keeps the original where a rewrite changes a number, formula, link or figure placeholder, checks platform rules, writes `launch-copy`, renders the banners and the review page |
 | 2 | read the page | Fix any red card by editing `copy.json`, then `review` to recheck and rebuild the page. Once `blog.md` exists, the Zhihu and Juejin cards show and check that file, the text those platforms post; with an approved blog the Juejin summary also comes from it |
-| 3 | `approve` | Records the hash of the reviewed copy; later edits void the approval |
+| 3 | `approve` (`--only x,linkedin` for some platforms) | Records a hash of each approved platform's copy; approving one platform keeps the others' approvals, and editing one platform's copy voids only that platform |
 | 4 | `post` (`--dry-run` first) | Posts each approved platform through the author's logged-in Chrome at `/browser/cdp_url`, once; every attempt goes to `launch-log` |
 | 5 | `site`, `github` (`--apply` to write) | Home news item, post and publications entry, then push; repository About, topics, a README in the short shape (checked, or generated from `readme`), CITATION.cff, llms.txt and a release, plus a README summary and FAQ draft |
 | 5b | `zh-blog` | With `zh_blog_file` set, copies that approved blog verbatim and runs only the checks. Otherwise drops draft and status lines, translates the English blog in parallel chunks with the `/zh_blog/glossary` terms, checks each chunk (numbers, formulas, images, citations, dashes, half-width punctuation between Chinese characters), condenses it to a blog of about `/zh_blog/condense_ratio` with the listed figures and the key formulas, checks that no number is new, and writes `translation.md`, `blog.md` and a report; Zhihu and Juejin then post `blog.md` without its leading H1, under the title `/zh_blog/title_prefix` plus `zh_question` (or the platform copy's own title when `zh_question` is unset) |
@@ -86,8 +86,11 @@ model steps under `credvault exec` (or any secret injector) so the gateway key n
   selecting its contents directly and proven empty (no text, no images) before each import, every
   figure must have a zhimg URL, the image count and the first heading are checked once more
   before publishing, and `post --update` edits the article in `zhihu_article` and clicks 更新.
+  A title that already starts with `/zh_blog/title_prefix` does not get it twice.
 - **Juejin:** images go through the editor's upload button; tags must exist in Juejin's catalog
   (unknown copy tags fall back to LLM, 人工智能, 深度学习), and publishing needs a bound phone number.
+  `post --update` with `juejin_draft` set replaces that article's body, title and summary in place
+  (category and tags kept) and clicks 更新 then 确定并更新; Juejin reviews the article again.
 - **GitHub README:** one short shape (header with badges and authors, Introduction with four
   bullets, News, Installation, Quickstart, optional Trained Predictors and Measure a New Model,
   Citation, License, at most one table); detail tables go to a reproduction guide in the code repository's docs folder.

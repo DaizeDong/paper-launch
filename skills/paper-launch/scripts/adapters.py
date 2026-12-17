@@ -186,8 +186,14 @@ def post_hf(page, copy, ctx):
 
 # ---------- Juejin ----------
 def post_juejin(page, copy, ctx):
-    page.goto("https://juejin.cn/editor/drafts/new")
+    """With launch.json juejin_draft set (the editor URL of the published article), the article is
+    replaced in place: same figures upload, then 更新 and 确定并更新; Juejin reviews it again."""
+    existing = ctx["spec"].get("juejin_draft")
+    page.goto(existing or "https://juejin.cn/editor/drafts/new")
     wait(6)
+    if existing:
+        page.evaluate("() => document.querySelector('.CodeMirror').CodeMirror.setValue('')")
+        wait(1)
     names = [f["name"] for f in ctx["spec"].get("figures", []) if "[[fig:" + f["name"] + "]]" in copy["body"]]
     urls = {}
     if names:
@@ -204,8 +210,23 @@ def post_juejin(page, copy, ctx):
             raise AdapterError("image upload did not finish")
     body = re.sub(r"\[\[fig:([\w-]+)\]\]", lambda m: f"![{m.group(1)}]({urls.get(m.group(1), '')})", copy["body"])
     page.evaluate("(m) => document.querySelector('.CodeMirror').CodeMirror.setValue(m)", body)
+    wait(2)
+    if page.evaluate("() => document.querySelector('.CodeMirror').CodeMirror.getValue()") != body:
+        raise AdapterError("editor content differs from the body; not published")
     page.locator("input.title-input, input[placeholder*='标题']").first.fill(copy["title"])
     wait(3)
+    if existing:  # the published article keeps its category and tags; only the summary is refreshed
+        page.get_by_role("button", name="更新", exact=True).first.click()
+        wait(2)
+        pop = page.locator("[class*=publish-popup]").first
+        pop.locator("textarea").first.fill(copy.get("summary", "")[:100])
+        btn = pop.get_by_role("button", name="确定并更新")
+        wait(2)
+        if not btn.is_enabled():
+            raise AdapterError("确定并更新 is disabled")
+        btn.click()
+        wait(8)
+        return existing
     page.get_by_role("button", name="发布").first.click()
     wait(2)
     pop = page.locator("[class*=publish-popup]").first

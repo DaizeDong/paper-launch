@@ -5,6 +5,7 @@ A follow-up file (JSON, kept under the launch's approved/ folder because the aut
     {"kind": "hf-paper-comment", "text": "..."}            # on huggingface.co/papers/<arxiv_id>
     {"kind": "linkedin", "text": "..."}                    # a new LinkedIn post
     {"kind": "edit", "platform": "hf-post" | "reddit", "url": "<post URL>", "replace": [["old", "new"], ...]}
+    {"kind": "edit", "platform": "linkedin", "match": "<text only that post has>", "replace": [...]}
 Each `old` must occur exactly once in the live text, or the action stops before saving.
 """
 import re
@@ -139,7 +140,55 @@ def github_social_preview(page, act, ctx):
     raise AdapterError("upload did not confirm; check Settings > Social preview")
 
 
-EDITORS = {"hf-post": edit_hf_post, "reddit": edit_reddit}
+_LI_SELECT = """([needle]) => {
+  const ed = document.querySelector('[contenteditable=true]'); if (!ed) return 'no editor';
+  const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { const i = n.data.indexOf(needle); if (i >= 0) {
+    ed.focus(); const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + needle.length);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); return 'ok'; } }
+  return 'not found'; }"""
+
+
+def edit_linkedin(page, act, ctx):
+    """{"kind": "edit", "platform": "linkedin", "match": "<text only that post has>", "replace": [...]}.
+    Opens the author's activity page, finds the post by `match`, Edit post, then selects each old
+    text in the editor and types the new one (each old text must sit inside one text node)."""
+    page.goto("https://www.linkedin.com/in/me/recent-activity/all/")
+    wait(8)
+    if "login" in page.url or "authwall" in page.url:
+        raise AdapterError("LinkedIn session expired; the author logs in once and the action reruns")
+    post = None
+    for _ in range(6):
+        cands = page.locator("[role=listitem]").filter(has_text=act["match"])  # class names are hashed; one listitem per post
+        if cands.count():
+            post = cands.first
+            break
+        page.evaluate("window.scrollBy(0, 3000)")
+        wait(2)
+    if post is None:
+        raise AdapterError("post with the match text not found on the activity page")
+    post.locator("button[aria-label*='control menu' i], button[aria-label*='控制菜单']").first.click()
+    wait(2)
+    page.get_by_text(re.compile(r"^(Edit post|编辑动态|编辑帖子)$")).locator("visible=true").first.click()
+    wait(4)
+    text = page.locator("[contenteditable=true]").first.inner_text()
+    for a, b in act["replace"]:
+        if text.count(a) != 1:
+            raise AdapterError(f"'{a[:40]}' occurs {text.count(a)} times in the post; not saved")
+        res = page.evaluate(_LI_SELECT, [a])
+        if res != "ok":
+            raise AdapterError(f"could not select '{a[:40]}' in the editor ({res}); not saved")
+        page.keyboard.insert_text(b)
+        wait(1)
+    new = page.locator("[contenteditable=true]").first.inner_text()
+    if any(b not in new for _, b in act["replace"]):
+        raise AdapterError("editor text does not hold the replacement; not saved")
+    page.get_by_role("button", name=re.compile(r"^(Save|保存)$")).locator("visible=true").last.click()
+    wait(6)
+    return "https://www.linkedin.com/in/me/recent-activity/all/"
+
+
+EDITORS = {"hf-post": edit_hf_post, "reddit": edit_reddit, "linkedin": edit_linkedin}
 ACTIONS = {"x-reply": x_reply, "hf-paper-comment": hf_paper_comment, "linkedin": linkedin,
            "github-social-preview": github_social_preview,
            "edit": lambda page, act, ctx: EDITORS[act["platform"]](page, act, ctx)}

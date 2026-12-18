@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- `followup` edits an existing LinkedIn post: it finds the post by a `match` text on the activity page and replaces exact text in the editor.
+
 ## [0.8.0] - 2026-12-17
 
 - New `stale`: opens every public page of a launch in the logged-in browser and lists wording a new version superseded, with `launch.json` `stale` (`patterns`, `allow`, `urls`, `frozen`). Frozen pages (uneditable posts, a banned subreddit, mirrored abstracts) are reported with their reason and do not fail.

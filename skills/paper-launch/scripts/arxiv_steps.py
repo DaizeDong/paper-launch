@@ -48,12 +48,32 @@ def api_lookup(title, author=""):
     return None
 
 
-def account_rows(page):
-    """Articles the logged-in account owns, read from arxiv.org/user: id, title and Replace link."""
+def ensure_login(page):
+    """Open arxiv.org/user; when the browser is logged out and ARXIV_USERNAME and ARXIV_PASSWORD are set
+    (from the credential store, for example `credvault exec --env ARXIV_PASSWORD=cv://...`), log in."""
+    page.goto("https://arxiv.org/user/")
+    wait(3)
+    if "Articles You Own" in page.inner_text("body"):
+        return
+    import os
+    user, pw = os.environ.get("ARXIV_USERNAME"), os.environ.get("ARXIV_PASSWORD")
+    if not (user and pw):
+        raise AdapterError("arXiv is logged out in this browser; log in there, or set ARXIV_USERNAME and ARXIV_PASSWORD")
+    page.goto("https://arxiv.org/login")
+    wait(3)
+    page.fill("#username", user)
+    page.fill("#password", pw)
+    page.locator("input[type=submit], button[type=submit]").first.click()
+    wait(4)
     page.goto("https://arxiv.org/user/")
     wait(3)
     if "Articles You Own" not in page.inner_text("body"):
-        raise AdapterError("arXiv user page not shown; log in to arXiv in the browser first")
+        raise AdapterError("arXiv login with ARXIV_USERNAME and ARXIV_PASSWORD did not reach the user page")
+
+
+def account_rows(page):
+    """Articles the logged-in account owns, read from arxiv.org/user: id, title and Replace link."""
+    ensure_login(page)
     rows = page.evaluate("""() => [...document.querySelectorAll('tr')].map(tr => {
         const a = tr.querySelector('a[href*="/abs/"]'); if (!a) return null;
         const rep = [...tr.querySelectorAll('a')].find(x => /\\/replace$/.test(x.getAttribute('href') || ''));
@@ -492,13 +512,17 @@ def zip_source(src, dst, exclude=()):
     and no empty .tex file that nothing inputs (a stale part the build left behind)."""
     src = Path(src)
     names, used = [], tex_inputs(src)
+    tex = " ".join(f.read_text(encoding="utf-8", errors="replace") for f in src.rglob("*.tex"))
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(src.rglob("*")):
             rel = f.relative_to(src).as_posix()
             compiled = f.suffix.lower() == ".pdf" and f.with_suffix(".tex").exists()  # the build's own PDF
             unused_empty = (f.suffix.lower() == ".tex" and f.is_file() and rel[:-4] not in used
                             and not f.read_text(encoding="utf-8", errors="replace").strip())
-            if (not f.is_file() or f.suffix.lower() not in SOURCE_EXT or compiled or unused_empty
+            # an image no .tex names (page renders, previews) is not source; arXiv's Check Files rejects such a package
+            unused_image = (f.suffix.lower() in (".png", ".jpg", ".jpeg", ".pdf", ".eps") and not compiled
+                            and not re.search(r"(?<![\w-])" + re.escape(f.stem) + r"(?![\w-])", tex))  # \graphicspath may drop the folder
+            if (not f.is_file() or f.suffix.lower() not in SOURCE_EXT or compiled or unused_empty or unused_image
                     or any(re.search(x, rel) for x in exclude)):
                 continue
             z.write(f, rel)
@@ -615,15 +639,25 @@ def replace(page, replace_url, pkg, comments, submit, agree=False, preview_dir="
             box.click()  # the agreement box opens the agreement in a modal that must be scrolled and accepted
             wait(2)
             if not box.is_checked():
-                page.evaluate("() => document.querySelectorAll('.modal__content, [role=dialog]').forEach(e => e.scrollTop = e.scrollHeight)")
-                wait(1)
-                acc = visible(page, r"Accept and return to Submission|Accept|I Agree")
-                if acc:
-                    acc.click()
-                    wait(2)
+                # the Accept button stays disabled until the agreement is scrolled to its end and a scroll event fires
+                page.evaluate("""() => document.querySelectorAll('.modal__content, [role=dialog], .modal *').forEach(e => {
+                    if (e.scrollHeight > e.clientHeight + 20) { e.scrollTop = e.scrollHeight; e.dispatchEvent(new Event('scroll')); } })""")
+                acc = page.get_by_role("button", name=re.compile(r"Accept and return to Submission|Accept|I Agree")).locator("visible=true").first
+                for _ in range(10):
+                    wait(0.5)
+                    if acc.count() and acc.is_enabled():
+                        acc.click()
+                        wait(2)
+                        break
             if not box.is_checked():
                 raise AdapterError(f"could not tick {n} at {page.url}; tick it by hand")
             steps.append(f"ticked {n} (--agree)")
+        if page.url.rstrip("/").endswith("/start"):
+            # the Start page saves its boxes only through Continue; jumping to Add Files from here loops back
+            page.locator("input[type=submit][value=Continue], button:has-text('Continue')").first.click()
+            wait(4)
+            steps.append("Start: Continue")
+            continue
         add_files = page.locator('a.rbutton[href$="/addfiles"]')
         if not uploaded and not page.locator("input[type=file]").count() and add_files.count():
             # a resumed submission opens at its last step; go back so this package replaces what is there

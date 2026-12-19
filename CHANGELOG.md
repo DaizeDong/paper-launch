@@ -1,8 +1,14 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.0] - 2026-12-18
 
 - `followup` edits an existing LinkedIn post: it finds the post by a `match` text on the activity page and replaces exact text in the editor.
+- New `launch.json` field `show_affiliations`: `false` makes every generated copy, README and model prompt name authors only, never institutions.
+- arXiv steps log in by themselves from `ARXIV_USERNAME` and `ARXIV_PASSWORD` when the browser is logged out.
+- `arxiv-replace` clicks Continue on the Start page (jumping to Add Files dropped the ticked boxes and looped), scrolls the Submission Agreement so its Accept button enables, and leaves images no `.tex` references (page renders, unused figures) out of the package, which arXiv's Check Files rejected.
+- `stale` opens each page in a fresh tab, reads PDFs directly, and takes per-pattern allow lists.
+- Zhihu updates count images already hosted in the body and confirm an update on the live article, since the editor no longer leaves its URL.
+- Config schema unchanged; no migration.
 
 ## [0.8.0] - 2026-12-17
 

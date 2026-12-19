@@ -28,6 +28,7 @@ Reasons and rejected alternatives: [PHILOSOPHY.md](../../PHILOSOPHY.md).
 6. No new arXiv version leaves before a clean number audit of the current sources, and the browser walk stops before the final Submit unless `--submit` is given.
 7. Polish sends only unit text to a model, never structure, lead-ins or frozen paragraphs; a unit that fails the fidelity gate keeps its original, and the source is replaced only with `--apply` after the author has read the diff.
 8. The arXiv Authors field holds author names only, never affiliations, footnote numbers or markers; the audit fails otherwise.
+9. arXiv steps log in by themselves when the browser is logged out and `ARXIV_USERNAME` and `ARXIV_PASSWORD` are set (pass them from the credential store, for example `credvault exec --env ARXIV_PASSWORD=cv://<id>/password`).
 
 ## Inputs
 
@@ -42,7 +43,8 @@ The author writes `launches/<launch>/launch.json` in the companion (address `lau
 | `news_text`, `site_post`, `site_publication` | Optional site items: home news line, a ready post file, a publications entry (`file`, `entry`) |
 | `repo_description`, `release_tag`, `citation`, `github` | Optional GitHub items; `github` overrides settings `/github` for this paper |
 | `readme` | Optional README content (authors, affiliations, teaser, intro, four bullets, news, install, quickstart, predictors, measure, bibtex, license; `write: true` to replace the README) |
-| `stale` | `patterns` (regexes for the superseded wording), `allow` (regexes that make a match current, such as a scope word), `urls` (public pages the log does not hold, such as each post and README), `frozen` (URL to the reason it cannot change) |
+| `show_affiliations` | `false` keeps every institution out of all generated copy, README and model prompts: authors are plain names everywhere, not only on arXiv |
+| `stale` | `patterns` (regexes for the superseded wording, or `{"re", "allow"}` with an allow list of its own), `allow` (regexes that make a match current, such as a scope word), `urls` (public pages the log does not hold, such as each post and README), `frozen` (URL to the reason it cannot change) |
 | `blog_source`, `blog_strip`, `zh_question`, `zh_blog_figures`, `zhihu_article`, `juejin_draft` | Optional Chinese blog inputs: the English blog Markdown, extra line patterns to drop from it first (draft and status notes are always dropped), the question title, the figures to keep, an existing Zhihu article to update, and the editor URL (`https://juejin.cn/editor/drafts/<id>`) of an existing Juejin article to update |
 | `arxiv_id`, `arxiv_primary_class` | The announced arXiv ID (README badges, CITATION.cff, llms.txt, geo and the after-arXiv steps use it) and, optionally, its primary category for BibTeX `primaryClass` (read from the arXiv API when unset) |
 | `audit` | `commands` (`[{"cmd", "cwd"}]` that check numbers against the results data and exit non-zero on a mismatch), `counts` (noun phrase to the count every mention must state, such as `{"MoE models": 16}`), `outputs` (derived files whose numbers must all appear in the paper), `sources` (more files the audit covers, such as the paper's own source) |

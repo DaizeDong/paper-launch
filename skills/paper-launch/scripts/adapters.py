@@ -330,16 +330,17 @@ def post_zhihu(page, copy, ctx):
     md = work / "zhihu_article.md"
     md.write_text(body, encoding="utf-8", newline="\n")
     _zhihu_import(page, md)
+    want = len(re.findall(r"!\[[^\]]*\]\([^)]+\)", body))  # uploaded placeholders plus images already hosted
     imgs = 0
     for _ in range(60):
         wait(2)
         imgs = page.evaluate(_ZH_STATE)[1]
-        if imgs >= len(names):
+        if imgs >= want:
             break
     wait(4)
     imgs = page.evaluate(_ZH_STATE)[1]
-    if imgs != len(names):
-        raise AdapterError(f"editor holds {imgs} images, expected {len(names)}; not published")
+    if imgs != want:
+        raise AdapterError(f"editor holds {imgs} images, expected {want}; not published")
     heading = next((l[3:].strip() for l in body.splitlines() if l.startswith("## ")), None)
     if heading:
         seen = page.evaluate("(h) => (document.querySelector('[contenteditable=true]').innerText.split(h).length - 1)", heading)
@@ -352,6 +353,13 @@ def post_zhihu(page, copy, ctx):
     wait(4)
     page.get_by_role("button", name="更新" if existing else "发布", exact=True).last.click()
     wait(5)
+    if existing:  # an update stays on the /edit URL; the proof is the live article carrying the new text
+        page.goto(existing)
+        wait(6)
+        probe = next((l.strip() for l in body.splitlines() if len(l.strip()) > 30 and not l.startswith(("!", "$", "#", "|"))), "")[:30]
+        if probe and probe not in page.inner_text("body"):
+            raise AdapterError("clicked 更新 but the live article does not show the new text; check it")
+        return existing
     if "/edit" in page.url or "/write" in page.url:
         raise AdapterError("publish did not leave the editor; check the publish settings dialog")
     return page.url

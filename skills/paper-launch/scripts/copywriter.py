@@ -108,7 +108,11 @@ def parse_json(text):
 
 
 def authors_line(spec):
-    """The disclosure line with affiliations, for copy and drafts; never for arXiv."""
+    """The disclosure line for copy and drafts; never for arXiv. With launch.json show_affiliations
+    false it is plain names, so no platform copy names an institution."""
+    if spec.get("show_affiliations", True) is False:
+        import arxiv_steps
+        return arxiv_steps.arxiv_authors(spec)
     if spec.get("authors"):
         return spec["authors"]
     return ", ".join(a["name"] + (f" ({', '.join(a['affiliations'])})" if a.get("affiliations") else "")
@@ -118,7 +122,9 @@ def authors_line(spec):
 def brief(spec, paper_text):
     links = "\n".join(f"- {k}: {v}" for k, v in spec.get("links", {}).items())
     figs = ", ".join(f["name"] for f in spec.get("figures", []))
-    return (f"Paper title: {spec['title']}\nAuthors and affiliations: {authors_line(spec)}\n"
+    who = ("Authors (never name an institution or affiliation): " if spec.get("show_affiliations", True) is False
+           else "Authors and affiliations: ") + authors_line(spec)
+    return (f"Paper title: {spec['title']}\n{who}\n"
             f"Links (use exactly):\n{links}\nFigure names: {figs or '(none)'}\n\n"
             f"Paper source (Markdown):\n{paper_text[:60000]}")
 

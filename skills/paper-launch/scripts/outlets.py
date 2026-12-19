@@ -119,8 +119,9 @@ def readme(spec):
     """A short README in the accepted shape; detail tables belong in docs/REPRODUCE.md, never here."""
     r = spec["readme"]
     authors = ", ".join(f'<b><a href="{a["url"]}">{a["name"]}</a></b>' if a.get("url") else f"<b>{a['name']}</b>" for a in r["authors"])
-    aff = " &nbsp;•&nbsp; ".join(r.get("affiliations", []))
-    out = ['<div align="center">', "", f"# {spec['title']}", "", links_block(spec), "", authors, "<br>", f"<i>{aff}</i>", "", "</div>", ""]
+    aff = "" if spec.get("show_affiliations", True) is False else " &nbsp;•&nbsp; ".join(r.get("affiliations", []))
+    out = ['<div align="center">', "", f"# {spec['title']}", "", links_block(spec), "", authors] + \
+        (["<br>", f"<i>{aff}</i>"] if aff else []) + ["", "</div>", ""]
     if r.get("teaser"):
         out += ['<p align="center">', f'  <img src="{r["teaser"]["src"]}" width="800" alt="{r["teaser"]["alt"]}">', "</p>", ""]
     out += ["## Introduction", "", r["intro"], ""] + [f"- {b}" for b in r.get("bullets", [])] + [""]

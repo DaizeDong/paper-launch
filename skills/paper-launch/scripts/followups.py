@@ -199,27 +199,51 @@ def action_key(name, i, act):
 
 
 # ---------------- stale sweep ----------------
+def pdf_text(url):
+    import io
+    import urllib.request
+    from pypdf import PdfReader
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (paper-launch stale sweep)"})
+    data = urllib.request.urlopen(req, timeout=60).read()
+    return " ".join((pg.extract_text() or "") for pg in PdfReader(io.BytesIO(data)).pages[:3])  # the byline is on page 1
+
+
 def stale_sweep(page, urls, patterns, allow):
     """Open each public URL in the logged-in browser and report every match of a stale pattern,
     minus matches whose surrounding text matches an allow pattern (the still-correct wordings)."""
     out = []
+    bctx = page.context
     for u in urls:
+        pg = None
         try:
-            page.goto(u, timeout=60000)
-            wait(7)
-            text = re.sub(r"\s+", " ", page.inner_text("body"))
+            if re.search(r"\.pdf$|/pdf/", u):  # a PDF crashes a headless tab; read its text directly
+                text = pdf_text(u)
+            else:
+                pg = bctx.new_page()  # a fresh tab per page, so one crash does not spoil the rest
+                pg.goto(u, timeout=60000)
+                wait(7)
+                if re.search(r"authwall|uas/login|/login\b", pg.url):
+                    out.append({"url": u, "error": "login wall; log in and rerun"})
+                    continue
+                text = pg.inner_text("body")
+            text = re.sub(r"\s+", " ", text)
         except Exception as e:
             out.append({"url": u, "error": str(e)[:120]})
             continue
-        if re.search(r"authwall|uas/login|/login\b", page.url):
-            out.append({"url": u, "error": "login wall; log in and rerun"})
-            continue
+        finally:
+            if pg is not None:
+                try:
+                    pg.close()
+                except Exception:
+                    pass
         hits = []
         for p in patterns:
-            for m in re.finditer(p, text):
+            # a pattern is a regex (the shared allow list applies) or {"re", "allow"} with its own allow list
+            rx, al = (p["re"], p.get("allow", [])) if isinstance(p, dict) else (p, allow)
+            for m in re.finditer(rx, text):
                 ctx = text[max(0, m.start() - 80):m.end() + 60]
                 wide = text[max(0, m.start() - 400):m.end() + 100]  # a scope word can sit a sentence or two earlier
-                if not any(re.search(a, wide) for a in allow):
+                if not any(re.search(a, wide) for a in al):
                     hits.append(ctx)
         out.append({"url": u, "hits": hits})
     return out

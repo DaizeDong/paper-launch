@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- `site` gives a staged post a `links` front matter list (arXiv, report, code, model, data) from `launch.json` when the post has none, for a site layout that draws them as link cards.
+
 ## [0.9.0] - 2026-12-18
 
 - `followup` edits an existing LinkedIn post: it finds the post by a `match` text on the activity page and replaces exact text in the editor.

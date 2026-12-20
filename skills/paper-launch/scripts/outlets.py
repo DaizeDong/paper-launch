@@ -30,6 +30,27 @@ def git_push(repo, message, paths):
 
 
 # ---------------- personal site ----------------
+LINK_CARDS = (("arxiv", "arXiv"), ("pdf", "Report"), ("code", "Code"), ("model", "Predictors"), ("data", "Data"))
+
+
+def with_link_cards(text, spec):
+    """Give a site post the links front matter its layout draws as cards (arXiv, report, code, model,
+    data), from launch.json links and arxiv_id; a post that already lists links is left as written."""
+    if not text.startswith("---\n") or re.search(r"(?m)^links:", text.split("\n---", 2)[0]):
+        return text
+    L = dict(spec.get("links") or {})
+    if spec.get("arxiv_id"):
+        L["arxiv"] = f"https://arxiv.org/abs/{spec['arxiv_id']}"
+    titles = {"arxiv": spec.get("arxiv_id", "Paper"), "pdf": "PDF", "code": "GitHub",
+              "model": "Hugging Face" if "huggingface.co" in L.get("model", "") else "Model",
+              "data": "Hugging Face" if "huggingface.co" in L.get("data", "") else "Dataset"}
+    rows = [f'  - kind: {k}\n    label: {lab}\n    title: "{titles[k]}"\n    url: {L[k]}' for k, lab in LINK_CARDS if L.get(k)]
+    if not rows:
+        return text
+    end = text.index("\n---", 4)
+    return text[:end] + "\nlinks:\n" + "\n".join(rows) + text[end:]
+
+
 def site_step(site, spec, launch, apply):
     acts = []
     repo = Path(site["repo_path"]).expanduser() if site.get("repo_path") else None
@@ -62,7 +83,7 @@ def site_step(site, spec, launch, apply):
         acts.append(f"post: stage {src.name}")
         if apply:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+            dst.write_text(with_link_cards(src.read_text(encoding="utf-8"), spec), encoding="utf-8", newline="\n")
             touched.append(str(dst.relative_to(repo)))
             img_dir = repo / site.get("images_dir", "images") / launch
             for f in spec.get("figures", []):

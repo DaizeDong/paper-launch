@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- `site` gives a staged post a `links` front matter list (arXiv, report, code, model, data) from `launch.json` when the post has none, for a site layout that draws them as link cards.
+- `site` gives a staged post a `links` front matter map from `launch.json` when the post has none: `arxiv` (or `pdf` when there is no arXiv ID, so the layout shows one Paper button), `code`, `model` and `data`, narrowed by the new field `site_links`.
 
 ## [0.9.0] - 2026-12-18
 

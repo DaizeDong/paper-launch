@@ -30,21 +30,18 @@ def git_push(repo, message, paths):
 
 
 # ---------------- personal site ----------------
-LINK_CARDS = (("arxiv", "arXiv"), ("pdf", "Report"), ("code", "Code"), ("model", "Predictors"), ("data", "Data"))
-
-
 def with_link_cards(text, spec):
-    """Give a site post the links front matter its layout draws as cards (arXiv, report, code, model,
-    data), from launch.json links and arxiv_id; a post that already lists links is left as written."""
+    """Give a site post the links front matter its layout draws as buttons, from launch.json: arxiv
+    (or the PDF when there is no arXiv ID; the layout shows one Paper button), code, model and data,
+    narrowed by launch.json site_links when set. A post that already lists links is left as written."""
     if not text.startswith("---\n") or re.search(r"(?m)^links:", text.split("\n---", 2)[0]):
         return text
-    L = dict(spec.get("links") or {})
-    if spec.get("arxiv_id"):
-        L["arxiv"] = f"https://arxiv.org/abs/{spec['arxiv_id']}"
-    titles = {"arxiv": spec.get("arxiv_id", "Paper"), "pdf": "PDF", "code": "GitHub",
-              "model": "Hugging Face" if "huggingface.co" in L.get("model", "") else "Model",
-              "data": "Hugging Face" if "huggingface.co" in L.get("data", "") else "Dataset"}
-    rows = [f'  - kind: {k}\n    label: {lab}\n    title: "{titles[k]}"\n    url: {L[k]}' for k, lab in LINK_CARDS if L.get(k)]
+    L = spec.get("links") or {}
+    have = {"arxiv": f"https://arxiv.org/abs/{spec['arxiv_id']}" if spec.get("arxiv_id") else None,
+            "pdf": None if spec.get("arxiv_id") else L.get("pdf"),
+            "code": L.get("code"), "model": L.get("model"), "data": L.get("data")}
+    keep = spec.get("site_links") or list(have)
+    rows = [f"  {k}: {have[k]}" for k in have if have[k] and (k in keep or (k == "pdf" and "arxiv" in keep))]
     if not rows:
         return text
     end = text.index("\n---", 4)

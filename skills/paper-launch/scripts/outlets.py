@@ -31,21 +31,27 @@ def git_push(repo, message, paths):
 
 # ---------------- personal site ----------------
 def with_link_cards(text, spec):
-    """Give a site post the links front matter its layout draws as buttons, from launch.json: arxiv
-    (or the PDF when there is no arXiv ID; the layout shows one Paper button), code, model and data,
-    narrowed by launch.json site_links when set. A post that already lists links is left as written."""
-    if not text.startswith("---\n") or re.search(r"(?m)^links:", text.split("\n---", 2)[0]):
+    """Give a site post the front matter its layout draws: a links map (arxiv, or pdf when there is no
+    arXiv ID, so the layout shows one Paper button; then code, model, data; launch.json site_links keeps
+    a subset) and the paper's own BibTeX from launch.json bibtex. A key the post already has stays as written."""
+    if not text.startswith("---\n"):
         return text
-    L = spec.get("links") or {}
-    have = {"arxiv": f"https://arxiv.org/abs/{spec['arxiv_id']}" if spec.get("arxiv_id") else None,
-            "pdf": None if spec.get("arxiv_id") else L.get("pdf"),
-            "code": L.get("code"), "model": L.get("model"), "data": L.get("data")}
-    keep = spec.get("site_links") or list(have)
-    rows = [f"  {k}: {have[k]}" for k in have if have[k] and (k in keep or (k == "pdf" and "arxiv" in keep))]
-    if not rows:
+    head = text.split("\n---", 2)[0]
+    add = ""
+    if not re.search(r"(?m)^links:", head):
+        L = spec.get("links") or {}
+        have = {"arxiv": f"https://arxiv.org/abs/{spec['arxiv_id']}" if spec.get("arxiv_id") else None,
+                "pdf": None if spec.get("arxiv_id") else L.get("pdf"),
+                "code": L.get("code"), "model": L.get("model"), "data": L.get("data")}
+        keep = spec.get("site_links") or list(have)
+        rows = [f"  {k}: {have[k]}" for k in have if have[k] and (k in keep or (k == "pdf" and "arxiv" in keep))]
+        add += ("\nlinks:\n" + "\n".join(rows)) if rows else ""
+    if spec.get("bibtex") and not re.search(r"(?m)^bibtex:", head):
+        add += "\nbibtex: |\n" + "\n".join("  " + l for l in spec["bibtex"].strip().splitlines())
+    if not add:
         return text
     end = text.index("\n---", 4)
-    return text[:end] + "\nlinks:\n" + "\n".join(rows) + text[end:]
+    return text[:end] + add + text[end:]
 
 
 def site_step(site, spec, launch, apply):

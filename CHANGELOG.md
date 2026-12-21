@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - `site` gives a staged post a `links` front matter map from `launch.json` when the post has none: `arxiv` (or `pdf` when there is no arXiv ID, so the layout shows one Paper button), `code`, `model` and `data`, narrowed by the new field `site_links`.
+- New `launch.json` field `bibtex`, the paper's own entry; `site` writes it into a staged post's front matter so the post cites the paper, not the web page.
 
 ## [0.9.0] - 2026-12-18
 
